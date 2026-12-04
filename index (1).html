@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>پیام‌رسان</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14211f;--mute:#6b7c78;--line:#d8e2df;--acc:#0f766e;--accink:#fff;--mine:#d4efe9;--their:#fff;--bad:#e5484d}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a18;--card:#16241f;--ink:#e6f0ed;--mute:#8fa39e;--line:#26382f;--acc:#2dd4bf;--accink:#06201c;--mine:#14453d;--their:#1c2e29}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;font-size:16px;line-height:1.6}
+.scr{display:none;height:100dvh;flex-direction:column;max-width:640px;margin:0 auto;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.scr.on{display:flex}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{flex:1;margin:0;font-size:18px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:8px 14px;background:var(--acc);color:var(--accink)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,textarea{font:inherit;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#login{justify-content:center;padding:24px;gap:12px}
+#login h1{margin:0 0 4px;font-size:26px}
+.note{color:var(--mute);font-size:14px;margin:0}
+#err{color:var(--bad);min-height:1.5em;margin:0}
+.list{flex:1;overflow:auto}
+.row{display:flex;align-items:center;gap:10px;padding:14px;border-bottom:1px solid var(--line);background:var(--card);cursor:pointer}
+.row span{flex:1}
+.row small{color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dot.on{background:#22c55e}
+.bd{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--bad);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center}
+.msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:80%;padding:8px 12px;border-radius:14px;background:var(--their);border:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+.msg.mine{align-self:flex-start;background:var(--mine)}
+.msg.their{align-self:flex-end}
+.msg small{display:block;color:var(--mute);font-size:11px}
+.bar{display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--line)}
+.bar textarea{resize:none;height:44px}
+.sec{padding:10px 14px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+
+<section id="login" class="scr">
+  <h1>پیام‌رسان</h1>
+  <input id="pw" type="password" placeholder="رمز ورود" autocomplete="off">
+  <input id="nm" placeholder="اسم شما" maxlength="30" autocomplete="off">
+  <p id="err"></p>
+  <button id="go">ورود</button>
+  <p class="note">توجه: مدیر می‌تواند پیام‌ها را ببیند.</p>
+</section>
+
+<section id="list" class="scr">
+  <header><h1 id="who"></h1><button id="adm" class="ghost" hidden>مدیریت</button><button id="out" class="ghost">خروج</button></header>
+  <div id="users" class="list"></div>
+</section>
+
+<section id="chat" class="scr">
+  <header><button id="back" class="ghost">‹ بازگشت</button><h1 id="ctitle"></h1></header>
+  <div id="msgs" class="msgs"></div>
+  <div class="bar"><textarea id="txt" placeholder="پیام..." maxlength="2000"></textarea><button id="send">ارسال</button></div>
+</section>
+
+<section id="admin" class="scr">
+  <header><button id="aback" class="ghost">‹ بازگشت</button><h1>مدیریت</h1></header>
+  <div class="list">
+    <div class="sec">گفتگوها (برای دیدن، لمس کنید)</div><div id="pairs"></div>
+    <div class="sec">ریست اسم (برای وقتی کسی گوشی عوض کرده)</div><div id="resets"></div>
+  </div>
+</section>
+
+<section id="achat" class="scr">
+  <header><button id="acb" class="ghost">‹ بازگشت</button><h1 id="atitle"></h1><button id="aref" class="ghost">بروزرسانی</button></header>
+  <div id="amsgs" class="msgs"></div>
+</section>
+
+<script>
+const API = 'https://llilajtvovjadkohwajc.supabase.co/functions/v1/api';
+const $ = id => document.getElementById(id);
+let S = null, me = null, peer = null, last = 0, timer = null, curPair = null;
+const shown = new Set();
+try { S = JSON.parse(localStorage.getItem('s') || 'null'); } catch (e) {}
+
+function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); }
+function devKey() {
+  let k = null;
+  try { k = localStorage.getItem('k'); } catch (e) {}
+  if (!k) {
+    k = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('k', k); } catch (e) {}
+  }
+  return k;
+}
+async function call(action, data = {}) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, token: S && S.token, ...data }) });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && action !== 'login') { logout(); throw new Error('auth'); }
+  if (!r.ok) throw new Error(j.error || 'خطا در ارتباط');
+  return j;
+}
+function row(text, extra) {
+  const d = document.createElement('div'); d.className = 'row';
+  const s = document.createElement('span'); s.textContent = text; d.append(s);
+  if (extra) d.append(extra);
+  return d;
+}
+function bubble(box, x, mine, label) {
+  const d = document.createElement('div'); d.className = 'msg ' + (mine ? 'mine' : 'their');
+  d.textContent = x.body;
+  const t = document.createElement('small');
+  t.textContent = (label ? label + ' · ' : '') + new Date(x.created_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  d.append(t); box.append(d);
+}
+
+$('go').onclick = async () => {
+  $('err').textContent = '';
+  try {
+    const j = await call('login', { password: $('pw').value, name: $('nm').value, key: devKey() });
+    S = j; localStorage.setItem('s', JSON.stringify(j)); $('pw').value = ''; start();
+  } catch (e) { $('err').textContent = e.message; }
+};
+$('pw').onkeydown = $('nm').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+
+function start() {
+  $('who').textContent = S.name;
+  $('adm').hidden = S.role !== 'admin';
+  show('list'); loadUsers();
+  clearInterval(timer); timer = setInterval(tick, 4000);
+}
+function logout() {
+  clearInterval(timer); peer = null; S = null;
+  try { localStorage.removeItem('s'); } catch (e) {}
+  show('login');
+}
+$('out').onclick = logout;
+
+function tick() { loadUsers(); if (peer) loadHist(); }
+
+async function loadUsers() {
+  try {
+    const j = await call('users'); me = j.me;
+    const box = $('users'); box.innerHTML = '';
+    j.users.forEach(u => {
+      const on = Date.now() - new Date(u.last_seen) < 30000;
+      const d = row(u.name);
+      const dot = document.createElement('i'); dot.className = 'dot' + (on ? ' on' : ''); d.prepend(dot);
+      if (u.unread) { const b = document.createElement('b'); b.className = 'bd'; b.textContent = u.unread; d.append(b); }
+      d.onclick = () => openChat(u); box.append(d);
+    });
+    if (!j.users.length) { const p = document.createElement('p'); p.className = 'sec'; p.textContent = 'هنوز کاربر دیگری وارد نشده است.'; box.append(p); }
+  } catch (e) {}
+}
+
+function openChat(u) {
+  peer = u; last = 0; shown.clear(); $('msgs').innerHTML = ''; $('ctitle').textContent = u.name; show('chat'); loadHist();
+}
+async function loadHist() {
+  if (!peer) return;
+  const p = peer;
+  try {
+    const j = await call('history', { with: p.id, after: last });
+    if (peer !== p || !j.messages.length) return;
+    const m = $('msgs');
+    const atEnd = !last || m.scrollHeight - m.scrollTop - m.clientHeight < 80;
+    j.messages.forEach(x => {
+      last = Math.max(last, x.id);
+      if (shown.has(x.id)) return;
+      shown.add(x.id);
+      bubble(m, x, x.from_id === me);
+    });
+    if (atEnd) m.scrollTop = m.scrollHeight;
+  } catch (e) {}
+}
+$('back').onclick = () => { peer = null; show('list'); loadUsers(); };
+async function send() {
+  const t = $('txt').value.trim();
+  if (!t || !peer) return;
+  $('txt').value = '';
+  try { await call('send', { to: peer.id, body: t }); loadHist(); }
+  catch (e) { $('txt').value = t; alert(e.message); }
+}
+$('send').onclick = send;
+$('txt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+
+$('adm').onclick = async () => {
+  show('admin');
+  try {
+    const j = await call('admin_pairs');
+    const b = $('pairs'); b.innerHTML = '';
+    j.pairs.forEach(p => { const d = row(p.an + ' ⇄ ' + p.bn); const c = document.createElement('small'); c.textContent = p.count + ' پیام'; d.append(c); d.onclick = () => openPair(p); b.append(d); });
+    if (!j.pairs.length) { const p = document.createElement('p'); p.className = 'sec'; p.textContent = 'هنوز گفتگویی نیست.'; b.append(p); }
+    const u = await call('users'); const r = $('resets'); r.innerHTML = '';
+    u.users.forEach(x => {
+      const btn = document.createElement('button'); btn.className = 'ghost'; btn.textContent = 'ریست';
+      btn.onclick = async () => { if (confirm('اسم «' + x.name + '» ریست شود؟')) { try { await call('admin_reset', { user: x.id }); alert('انجام شد'); } catch (e) { alert(e.message); } } };
+      r.append(row(x.name, btn));
+    });
+  } catch (e) {}
+};
+$('aback').onclick = () => { show('list'); loadUsers(); };
+
+async function openPair(p) {
+  curPair = p; $('atitle').textContent = p.an + ' ⇄ ' + p.bn; show('achat'); refreshPair();
+}
+async function refreshPair() {
+  const p = curPair, m = $('amsgs'); m.innerHTML = '';
+  try {
+    const j = await call('admin_history', { a: p.a, b: p.b });
+    j.messages.forEach(x => bubble(m, x, x.from_id === p.a, x.from_id === p.a ? p.an : p.bn));
+    m.scrollTop = m.scrollHeight;
+  } catch (e) {}
+}
+$('aref').onclick = refreshPair;
+$('acb').onclick = () => $('adm').click();
+
+if (S) start(); else show('login');
+</script>
+</body>
+</html>
