@@ -215,7 +215,25 @@ async function refreshPair() {
 $('aref').onclick = refreshPair;
 $('acb').onclick = () => $('adm').click();
 
-if (S) start(); else show('login');
+if (S) start(); else show('login');(function () {
+  const old = $('adm').onclick;
+  $('adm').onclick = async () => {
+    await old();
+    try {
+      const u = (await call('users')).users;
+      document.querySelectorAll('#resets .row').forEach((rw, i) => {
+        const x = u[i]; if (!x) return;
+        const del = document.createElement('button');
+        del.className = 'ghost'; del.textContent = 'حذف'; del.style.color = 'var(--bad)';
+        del.onclick = async () => {
+          if (!confirm('«' + x.name + '» و تمام پیام‌هایش برای همیشه حذف شود و این اسم مسدود شود؟')) return;
+          try { await call('admin_delete', { user: x.id }); alert('حذف شد'); $('adm').click(); } catch (e) { alert(e.message); }
+        };
+        rw.append(del);
+      });
+    } catch (e) {}
+  };
+})();
 </script>
 </body>
 </html>
