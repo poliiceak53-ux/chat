@@ -139,7 +139,7 @@ html[data-theme="seoul2"] button.ghost{border-color:#2a3566}
 </section>
 
 <script>
-const API = 'https://llilajtvovjadkohwajc.supabase.co/functions/v1/api2';
+const API = 'https://llilajtvovjadkohwajc.supabase.co/functions/v1/api';
 const $ = id => document.getElementById(id);
 let S = null, me = null, peer = null, last = 0, timer = null, curPair = null;
 const shown = new Set();
@@ -221,15 +221,23 @@ async function loadUsers() {
     const j = await call('users'); me = j.me; usersCache = j.users;
     if (peer && !j.users.some(x => x.id === peer.id)) { peer = null; show('list'); }
     const box = $('users'); box.innerHTML = '';
-    j.users.forEach(u => {
+    j.users.forEach(u => { try {
       const on = Date.now() - new Date(u.last_seen) < 30000;
       const d = row((isLocked(u.id) ? '🔒 ' : '') + u.name);
       const dot = document.createElement('i'); dot.className = 'dot' + (on ? ' on' : ''); d.prepend(dot);
       if (u.unread && !isLocked(u.id)) { const b = document.createElement('b'); b.className = 'bd'; b.textContent = u.unread; d.append(b); }
       d.onclick = () => guardOpen(u); box.append(d);
+    } catch (err) { const q = document.createElement('p'); q.className = 'sec'; q.textContent = 'خطا در نمایش: ' + err.message; box.append(q); }
     });
+    const cnt = document.createElement('p'); cnt.className = 'sec'; cnt.textContent = j.users.length + ' کاربر'; box.append(cnt);
     if (!j.users.length) { const p = document.createElement('p'); p.className = 'sec'; p.textContent = 'هنوز کاربر دیگری وارد نشده است.'; box.append(p); }
-  } catch (e) {}
+  } catch (e) {
+    if (e && e.message && e.message !== 'auth' && !$('users').children.length) {
+      const p = document.createElement('p'); p.className = 'sec';
+      p.textContent = 'ارتباط با سرور برقرار نشد (' + e.message + '). چند ثانیه صبر کن یا VPN را روشن کن.';
+      $('users').append(p);
+    }
+  }
 }
 
 function openChat(u) {
