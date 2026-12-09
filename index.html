@@ -60,7 +60,7 @@ input.f:focus{border-color:var(--blue)}
 .sw{width:2.7rem;height:1.55rem;border-radius:99px;background:var(--line);position:relative;flex:none;transition:.2s}
 .sw::after{content:"";position:absolute;top:.2rem;right:.2rem;width:1.15rem;height:1.15rem;border-radius:50%;background:#fff;transition:.2s}
 .sw.on{background:var(--grad)}.sw.on::after{right:1.35rem}
-.av{width:var(--s,48px);height:var(--s,48px);border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:calc(var(--s,48px)*.4);position:relative;flex:none;user-select:none}
+.av{background-size:cover!important;background-position:center!important;width:var(--s,48px);height:var(--s,48px);border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:calc(var(--s,48px)*.4);position:relative;flex:none;user-select:none}
 .dot{position:absolute;bottom:0;left:0;width:28%;height:28%;border-radius:50%;background:var(--mute);border:2px solid var(--pane);display:none}
 .dot.on{display:block;background:var(--ok)}
 /* login */
@@ -303,6 +303,8 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 <div id="pinbox"><div class="box"><div id="pinttl" style="font-weight:700"></div><input id="pinin" class="f" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="text-align:center"><div style="display:flex;gap:.5rem"><button id="pinok" class="btn" style="flex:1">تأیید</button><button id="pincx" class="btn ghost" style="flex:1">لغو</button></div></div></div>
 <div id="sheet"><div class="box" id="sbox"></div></div>
 <div id="lb"><img id="lbi" alt=""></div>
+<input id="afile" type="file" accept="image/*" hidden>
+<div id="tbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:76;align-items:center;justify-content:center"><div style="background:var(--pane);padding:1.1rem;border-radius:1.2rem;width:min(340px,92vw);display:flex;flex-direction:column;gap:.7rem"><div id="tttl" style="font-weight:700"></div><input id="tin" class="f" autocomplete="off"><div id="thint" style="font-size:.8rem;color:var(--mute)"></div><div style="display:flex;gap:.5rem"><button id="tok" class="btn" style="flex:1">ذخیره</button><button id="tcx" class="btn ghost" style="flex:1">لغو</button></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -313,7 +315,7 @@ const L = k => { try { return localStorage.getItem(k); } catch (e) { return null
 const Sv = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 const J = (k, d) => { try { const v = JSON.parse(L(k)); return v == null ? d : v; } catch (e) { return d; } };
 
-let S = J('s', null), me = null, peer = null, last = 0, timer = null, tickN = 0;
+let S = J('s', null), MP = null, me = null, peer = null, last = 0, timer = null, tickN = 0;
 let usersCache = [], replyTo = null, pendingImg = null, curPair = null, lastDay = '', prevUnread = 0, listTab = 'all', listQ = '';
 const shown = new Set(); let sync = '', editing = null;
 
@@ -322,15 +324,16 @@ function ic(n, c) { const s = document.createElementNS('http://www.w3.org/2000/s
 function el(t, c, ...k) { const e = document.createElement(t); if (c) e.className = c; k.flat().forEach(x => { if (x == null || x === false) return; e.append(x.nodeType ? x : document.createTextNode(x)); }); return e; }
 const GR = [['#00c6ff', '#0a5cff'], ['#0a7bff', '#6a2cf0'], ['#5a2cf0', '#c02cff'], ['#00b4ff', '#7a3cff'], ['#3b6bff', '#ff3fe8'], ['#00d0e8', '#3b4cff']];
 function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; }
-function avatar(name, sz, online) {
+function avatar(name, sz, online, url) {
   const g = GR[hash(name) % GR.length], a = el('div', 'av');
   a.style.cssText = '--s:' + sz + 'px;background:linear-gradient(135deg,' + g[0] + ',' + g[1] + ')';
-  a.textContent = [...String(name).trim()][0] || '?';
+  if (url) a.style.backgroundImage = 'url("' + String(url).replace(/"/g, '%22') + '")'; else a.textContent = [...String(name).trim()][0] || '?';
   if (online !== undefined) a.append(el('i', 'dot' + (online ? ' on' : '')));
   return a;
 }
-const isOn = u => Date.now() - new Date(u.last_seen) < 30000;
+const isOn = u => !!u.last_seen && Date.now() - new Date(u.last_seen) < 30000;
 function seen(u) {
+  if (!u.last_seen) return 'آخرین بازدید: اخیراً';
   if (isOn(u)) return 'آنلاین';
   const m = Math.round((Date.now() - new Date(u.last_seen)) / 60000);
   if (m < 2) return 'آخرین بازدید: همین الان';
@@ -380,7 +383,7 @@ $('scrim').onclick = closeDrawer; $('menu').onclick = openDrawer;
 
 function buildDrawer() {
   const d = $('drawer'); d.innerHTML = '';
-  d.append(el('div', 'dh', avatar(S.name, 64), el('b', '', S.name), el('small', '', S.role === 'admin' ? 'مدیر' : 'کاربر')));
+  d.append(el('div', 'dh', avatar(S.name, 64, undefined, MP && MP.avatar), el('b', '', S.name), el('small', '', S.role === 'admin' ? 'مدیر' : 'کاربر')));
   const list = el('div', '', '');
   const go = f => () => { closeDrawer(); f(); };
   [['user', 'پروفایل من', go(openMyProfile)], ['users', 'مخاطبین', go(openContacts)], ['bookmark', 'پیام‌های ذخیره‌شده', 0, 1], ['users', 'گروه‌ها', 0, 1], ['mega', 'کانال‌ها', 0, 1], ['folder', 'رسانه‌ها و فایل‌ها', 0, 1],
@@ -414,7 +417,7 @@ $('lf').onsubmit = async e => {
 function start() {
   $('login').classList.remove('on'); usersCache = []; listQ = ''; $('q').value = '';
   renderTabs(); loadUsers();
-  clearInterval(timer); tickN = 0; timer = setInterval(tick, 4000);
+  clearInterval(timer); tickN = 0; timer = setInterval(tick, 4000); pushSync();
 }
 function logout() {
   clearInterval(timer); closeChat(); closeAll(); closeDrawer(); S = null; Sv('s');
@@ -437,18 +440,22 @@ function renderTabs() {
   const t = $('tabs'); t.innerHTML = '';
   TABS.forEach(([k, n]) => { const b = el('button', k === listTab ? 'on' : '', n); b.onclick = () => { listTab = k; renderTabs(); renderList(); }; t.append(b); });
 }
-$('q').oninput = e => { listQ = e.target.value.trim().toLowerCase(); renderList(); };
+let sRes = [], sT = null;
+$('q').oninput = e => {
+  listQ = e.target.value.trim().toLowerCase(); sRes = []; renderList(); clearTimeout(sT);
+  if (listQ.replace(/^@/, '').length >= 2) sT = setTimeout(async () => { const q = listQ; try { const j = await call('search', { q: e.target.value.trim() }); if (q !== listQ) return; sRes = j.messages; renderList(); } catch (_) {} }, 400);
+};
 const pins = () => J('pins', []), recents = () => J('rc', {});
 function touchRecent(id) { const r = recents(); r[id] = Date.now(); Sv('rc', JSON.stringify(r)); }
 function togglePin(id) { let p = pins(); p = p.includes(id) ? p.filter(x => x !== id) : [...p, id]; Sv('pins', JSON.stringify(p)); renderList(); }
 
 async function loadUsers() {
   try {
-    const j = await call('users'); me = j.me; usersCache = j.users;
+    const j = await call('users'); me = j.me; usersCache = j.users; MP = j.mine;
     if (peer) { const u = j.users.find(x => x.id === peer.id); if (!u) closeChat(); else { peer = u; $('csub').textContent = seen(u); } }
     const total = j.users.reduce((a, u) => a + (isLocked(u.id) ? 0 : u.unread || 0), 0);
     document.title = (total ? '(' + nf.format(total) + ') ' : '') + 'وینو';
-    if (total > prevUnread && L('notif') === '1' && document.hidden && window.Notification && Notification.permission === 'granted') { try { new Notification('وینو', { body: 'پیام جدید دارید', icon: 'logo.png' }); } catch (e) {} }
+    if (total > prevUnread && L('notif') === '1' && L('push') !== '1' && document.hidden && window.Notification && Notification.permission === 'granted') { try { new Notification('وینو', { body: 'پیام جدید دارید', icon: 'logo.png' }); } catch (e) {} }
     prevUnread = total; renderList();
   } catch (e) {
     if (e && e.message && e.message !== 'auth' && !usersCache.length) {
@@ -460,7 +467,8 @@ async function loadUsers() {
 function renderList() {
   const box = $('users'); box.innerHTML = '';
   const P = pins(), R = recents();
-  let a = usersCache.filter(u => u.name.toLowerCase().includes(listQ));
+  const uq = listQ.replace(/^@/, '');
+  let a = usersCache.filter(u => u.name.toLowerCase().includes(listQ) || (uq && (u.username || '').includes(uq)));
   if (listTab === 'unread') a = a.filter(u => u.unread && !isLocked(u.id));
   if (listTab === 'pinned') a = a.filter(u => P.includes(u.id));
   if (listTab === 'online') a = a.filter(isOn);
@@ -472,7 +480,7 @@ function renderList() {
     if (u.unread && !lk) mt.append(el('span', 'bd', nf.format(u.unread)));
     if (P.includes(u.id)) mt.append(ic('pin'));
     if (lk) mt.append(ic('lock'));
-    r.append(avatar(u.name, 52, isOn(u)), el('div', 'tx', el('b', '', u.name), el('small', '', seen(u))), mt);
+    r.append(avatar(u.name, 52, isOn(u), u.avatar), el('div', 'tx', el('b', '', u.name), el('small', '', (u.blocked ? '🚫 مسدود · ' : '') + (u.username ? '@' + u.username + ' · ' : '') + seen(u))), mt);
     r.onclick = () => guardOpen(u);
     attachLong(r, () => sheet([
       { ic: 'pin', t: P.includes(u.id) ? 'برداشتن سنجاق' : 'سنجاق کردن', fn: () => togglePin(u.id) },
@@ -481,8 +489,12 @@ function renderList() {
     ]));
     box.append(r);
   });
-  if (!a.length) box.append(el('div', 'empty', usersCache.length ? 'موردی پیدا نشد.' : 'هنوز کاربر دیگری وارد نشده است.'));
-  else box.append(el('div', 'empty', nf.format(usersCache.length) + ' کاربر · برای سنجاق یا قفل، روی گفتگو نگه دارید'));
+  if (sRes.length) {
+    box.append(el('div', 'sec', 'پیام‌ها'));
+    sRes.forEach(m => { const u = usersCache.find(x => x.id === m.peer); if (!u) return; const r = el('div', 'row', avatar(u.name, 44, undefined, u.avatar), el('div', 'tx', el('b', '', u.name), el('small', '', (m.mine ? 'شما: ' : '') + m.body))); r.onclick = () => guardOpen(u); box.append(r); });
+  }
+  if (!a.length && !sRes.length) box.append(el('div', 'empty', usersCache.length ? 'موردی پیدا نشد.' : 'هنوز کاربر دیگری وارد نشده است.'));
+  else if (a.length) box.append(el('div', 'empty', nf.format(usersCache.length) + ' کاربر · برای سنجاق یا قفل، روی گفتگو نگه دارید'));
 }
 function attachLong(node, fn) {
   let t = null, x = 0, y = 0;
@@ -498,7 +510,7 @@ function attachLong(node, fn) {
 function openChat(u) {
   peer = u; last = 0; sync = ''; editing = null; $('pinbar').classList.remove('on'); lastDay = ''; shown.clear(); replyTo = null; pendingImg = null; refreshStrip();
   $('msgs').innerHTML = ''; $('cs').classList.remove('on'); $('csi').value = ''; $('msgs').classList.remove('filtering');
-  $('cav').innerHTML = ''; $('cav').append(avatar(u.name, 40)); $('ctitle').textContent = u.name; $('csub').textContent = seen(u);
+  $('cav').innerHTML = ''; $('cav').append(avatar(u.name, 40, undefined, u.avatar)); $('ctitle').textContent = u.name; $('csub').textContent = seen(u);
   touchRecent(u.id); $('chat').classList.add('has'); document.body.classList.add('in-chat'); closeAll(); loadHist(); loadPins(); renderList();
 }
 function closeChat() { peer = null; $('chat').classList.remove('has'); document.body.classList.remove('in-chat'); $('emo').classList.remove('on'); if (S) renderList(); }
@@ -604,6 +616,7 @@ $('fab').onclick = () => { const m = $('msgs'); m.scrollTo({ top: m.scrollHeight
 async function send() {
   const t = $('txt').value.trim();
   if ((!t && !pendingImg) || !peer) return;
+  if (peer.blocked) return toast('این کاربر را مسدود کرده‌ای. اول از حالت مسدود خارجش کن.');
   $('txt').value = ''; autoGrow(); $('send').disabled = true;
   try {
     if (editing) { await call('edit', { id: editing.id, body: t }); editing = null; refreshStrip(); await loadHist(); }
@@ -644,19 +657,49 @@ $('txt').oninput = autoGrow;
 $('txt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 860) { e.preventDefault(); send(); } };
 
 /* ---------- pages ---------- */
+function askText(title, val, max, hint) {
+  return new Promise(res => {
+    $('tttl').textContent = title; $('thint').textContent = hint || ''; $('tin').value = val || ''; $('tin').maxLength = max || 120;
+    $('tbox').style.display = 'flex'; $('tin').focus();
+    const done = v => { $('tbox').style.display = 'none'; $('tok').onclick = $('tcx').onclick = null; res(v); };
+    $('tok').onclick = () => done($('tin').value.trim()); $('tcx').onclick = () => done(null);
+  });
+}
+async function squareJpeg(f, size) {
+  const bmp = await createImageBitmap(f), k = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  c.getContext('2d').drawImage(bmp, (bmp.width - k) / 2, (bmp.height - k) / 2, k, k, 0, 0, size, size);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+$('afile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { toast('در حال ذخیره عکس...'); await call('avatar_set', { image: await squareJpeg(f, 320) }); await loadUsers(); toast('عکس پروفایل عوض شد'); if ($('profile').classList.contains('on')) openMyProfile(); }
+  catch (er) { toast(er.message || 'خواندن عکس ناموفق بود'); }
+};
+async function editField(f) {
+  const m = MP || {};
+  const v = f === 'username' ? await askText('نام کاربری', m.username || '', 21, 'فقط حرف انگلیسی، عدد و _ (۳ تا ۲۰ حرف). برای حذف، خالی بگذار.') : await askText('بیوگرافی', m.bio || '', 120, 'حداکثر ۱۲۰ حرف. برای حذف، خالی بگذار.');
+  if (v === null) return;
+  try { await call('profile_set', { [f]: v }); await loadUsers(); toast('ذخیره شد'); openMyProfile(); } catch (er) { toast(er.message); }
+}
 function openMyProfile() {
-  const b = $('pbody'); b.innerHTML = '';
-  b.append(el('div', 'big', avatar(S.name, 96), el('b', '', S.name), el('small', '', S.role === 'admin' ? 'مدیر' : 'کاربر')));
-  b.append(el('div', 'card', softItem('user', 'نام کاربری یکتا'), softItem('info', 'بیوگرافی'), softItem('clip', 'تصویر پروفایل')));
-  b.append(el('div', 'note', 'فعلاً تصویر پروفایل به‌صورت خودکار از حرف اول اسم و با رنگ‌های وینو ساخته می‌شود. نام کاربری، بیوگرافی و عکس پروفایل نیاز به تغییر دیتابیس دارند و در مرحله بعد فعال می‌شوند.'));
+  const b = $('pbody'); b.innerHTML = ''; const m = MP || {};
+  const av = avatar(S.name, 96, undefined, m.avatar); av.style.cursor = 'pointer'; av.onclick = () => $('afile').click();
+  b.append(el('div', 'big', av, el('b', '', S.name), el('small', '', (m.username ? '@' + m.username + ' · ' : '') + (S.role === 'admin' ? 'مدیر' : 'کاربر'))));
+  b.append(el('div', 'card',
+    item('clip', 'تغییر عکس پروفایل', '', () => $('afile').click()),
+    m.avatar ? item('trash', 'حذف عکس پروفایل', '', async () => { try { await call('avatar_set', { image: '' }); await loadUsers(); openMyProfile(); } catch (er) { toast(er.message); } }) : null,
+    item('user', 'نام کاربری', m.username ? '@' + m.username : 'تنظیم نشده', () => editField('username')),
+    item('info', 'بیوگرافی', m.bio || 'تنظیم نشده', () => editField('bio'))));
+  b.append(el('div', 'note', 'عکس پروفایل، نام کاربری و بیو برای دیگران قابل‌دیدن است، مگر در «حریم خصوصی» آن را ببندی. آدرس عکس پروفایل عمومی ولی غیرقابل‌حدس است.'));
   openPage('profile');
 }
 function openContacts() {
   const draw = () => {
     const q = $('cq').value.trim().toLowerCase(), b = $('cbody'); b.innerHTML = '';
-    const a = usersCache.filter(u => u.name.toLowerCase().includes(q)).sort((x, y) => String(x.name).localeCompare(String(y.name), 'fa'));
+    const a = usersCache.filter(u => u.name.toLowerCase().includes(q) || (q && (u.username || '').includes(q.replace(/^@/, '')))).sort((x, y) => String(x.name).localeCompare(String(y.name), 'fa'));
     const c = el('div', 'card');
-    a.forEach(u => { const r = el('div', 'row', avatar(u.name, 44, isOn(u)), el('div', 'tx', el('b', '', u.name), el('small', '', seen(u)))); r.onclick = () => guardOpen(u); c.append(r); });
+    a.forEach(u => { const r = el('div', 'row', avatar(u.name, 44, isOn(u), u.avatar), el('div', 'tx', el('b', '', u.name), el('small', '', (u.username ? '@' + u.username + ' · ' : '') + seen(u)))); r.onclick = () => guardOpen(u); c.append(r); });
     b.append(a.length ? c : el('div', 'empty', 'مخاطبی پیدا نشد.'));
     b.append(el('div', 'note', 'همه‌ی کاربرانی که وارد وینو شده‌اند، مخاطب شما هستند. افزودن یا حذف مخاطب شخصی در مرحله بعد اضافه می‌شود.'));
   };
@@ -664,9 +707,16 @@ function openContacts() {
 }
 function openUser(u) {
   const b = $('ubody'); b.innerHTML = '';
-  b.append(el('div', 'big', avatar(u.name, 96, isOn(u)), el('b', '', u.name), el('small', '', seen(u))));
+  b.append(el('div', 'big', avatar(u.name, 96, isOn(u), u.avatar), el('b', '', u.name), el('small', '', seen(u))));
   const go = el('button', 'btn', 'ارسال پیام'); go.style.cssText = 'display:block;margin:.5rem auto'; go.onclick = () => guardOpen(u); b.append(go);
-  b.append(el('div', 'card', softItem('user', 'نام کاربری'), softItem('info', 'بیوگرافی'), softItem('shield', 'مسدود کردن کاربر')));
+  const rows = [];
+  if (u.username) rows.push(item('user', 'نام کاربری', '@' + u.username, () => {}));
+  if (u.bio) rows.push(item('info', 'بیوگرافی', u.bio, () => {}));
+  rows.push(item('shield', u.blocked ? 'رفع مسدودی' : 'مسدود کردن کاربر', u.blocked ? 'این کاربر مسدود است' : 'دیگر نمی‌توانید به هم پیام بدهید', async () => {
+    if (!u.blocked && !confirm('«' + u.name + '» مسدود شود؟')) return;
+    try { await call('block', { user: u.id, on: !u.blocked }); await loadUsers(); const nu = usersCache.find(x => x.id === u.id); if (peer && nu && peer.id === u.id) peer = nu; openUser(nu || u); } catch (er) { toast(er.message); }
+  }));
+  b.append(el('div', 'card', rows));
   openPage('uprof');
 }
 function openSettings() {
@@ -684,7 +734,11 @@ function openSettings() {
     if (!window.Notification) { toast('مرورگر شما اعلان را پشتیبانی نمی‌کند'); return false; }
     const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     if (p === 'granted') { Sv('notif', '1'); return true; } toast('اجازه‌ی اعلان داده نشد'); return false;
-  }), softItem('bell', 'اعلان در پس‌زمینه (Push)', 'برای وقتی برنامه بسته است')));
+  }), toggleItem('bell', 'اعلان در پس‌زمینه (Push)', 'وقتی برنامه بسته است هم اعلان می‌گیری (بدون نمایش متن پیام)', L('push') === '1', async on => {
+    try { if (on) await pushOn(); else await pushOff(); return on; } catch (er) { toast(er.message || 'فعال نشد'); return !on; }
+  }), L('push') === '1' ? item('bell', 'ارسال اعلان آزمایشی', 'برای بررسی اینکه Push درست کار می‌کند', async () => {
+    try { const r = await call('push_test'); toast(r.sent ? 'ارسال شد. چند ثانیه صبر کن.' : 'ارسال نشد: ' + (r.error || 'اشتراکی برای این دستگاه ثبت نیست')); } catch (er) { toast(er.message); }
+  }) : null));
   b.append(el('div', 'sec', 'زبان'));
   b.append(el('div', 'card', el('div', 'it', ic('globe'), el('div', 'tx', el('b', '', 'فارسی'), el('small', '', 'زبان‌های دیگر فعلاً پشتیبانی نمی‌شوند')))));
   b.append(el('div', 'sec', 'ذخیره‌سازی'));
@@ -717,8 +771,19 @@ function openPrivacy() {
   const cl = el('div', 'card'); b.append(cl);
   usersCache.forEach(u => cl.append(item('lock', u.name, '', async () => { await toggleChatLock(u); openPrivacy(); }, isLocked(u.id) ? 'قفل' : '')));
   if (!usersCache.length) cl.append(el('div', 'empty', 'کاربری وجود ندارد.'));
+  const setPriv = v => call('privacy_set', v).then(loadUsers).catch(er => toast(er.message));
+  b.append(el('div', 'sec', 'آخرین بازدید و وضعیت آنلاین من را چه کسی ببیند؟'));
+  b.append(el('div', 'card', seg([['all', 'همه'], ['nobody', 'هیچ‌کس']], (MP && MP.show_seen) || 'all', v => setPriv({ show_seen: v }))));
+  b.append(el('div', 'sec', 'عکس، نام کاربری و بیوگرافی من را چه کسی ببیند؟'));
+  b.append(el('div', 'card', seg([['all', 'همه'], ['nobody', 'هیچ‌کس']], (MP && MP.show_profile) || 'all', v => setPriv({ show_profile: v }))));
+  b.append(el('div', 'note', 'این تنظیم‌ها فقط برای کاربران دیگر اعمال می‌شود. مدیر سیستم همچنان به‌خاطر نقشش اطلاعات را می‌بیند.'));
+  b.append(el('div', 'sec', 'کاربران مسدودشده'));
+  const bc = el('div', 'card'); b.append(bc);
+  const bl = usersCache.filter(u => u.blocked);
+  bl.forEach(u => bc.append(item('shield', u.name, 'برای رفع مسدودی لمس کن', async () => { try { await call('block', { user: u.id, on: false }); await loadUsers(); openPrivacy(); } catch (er) { toast(er.message); } })));
+  if (!bl.length) bc.append(el('div', 'empty', 'کسی را مسدود نکرده‌ای.'));
   b.append(el('div', 'sec', 'به‌زودی'));
-  b.append(el('div', 'card', softItem('shield', 'نشست‌های فعال و خروج از دستگاه‌های دیگر'), softItem('user', 'مسدودسازی کاربران'), softItem('info', 'کنترل آخرین بازدید و وضعیت آنلاین'), softItem('user', 'کنترل دسترسی به اطلاعات پروفایل')));
+  b.append(el('div', 'card', softItem('shield', 'نشست‌های فعال و خروج از دستگاه‌های دیگر')));
   openPage('privacy');
 }
 function renderLockOpts(a) {
@@ -732,14 +797,14 @@ function renderLockOpts(a) {
 }
 function openAccount() {
   const b = $('abody'); b.innerHTML = '';
-  b.append(el('div', 'big', avatar(S.name, 72), el('b', '', S.name), el('small', '', S.role === 'admin' ? 'مدیر' : 'کاربر')));
+  b.append(el('div', 'big', avatar(S.name, 72, undefined, MP && MP.avatar), el('b', '', S.name), el('small', '', S.role === 'admin' ? 'مدیر' : 'کاربر')));
   b.append(el('div', 'card', item('logout', 'خروج از حساب', 'با ورود دوباره روی همین دستگاه، همان حساب باز می‌شود', () => { if (confirm('از حساب خارج شوی؟')) logout(); }), softItem('trash', 'حذف حساب توسط خودم')));
   b.append(el('div', 'note', 'حساب شما به یک کلید روی همین دستگاه گره خورده است. اگر گوشی یا مرورگرت را عوض کردی یا حافظه‌ی مرورگر پاک شد، از مدیر بخواه اسمت را «ریست» کند.'));
   openPage('account');
 }
 function openAbout() {
   const b = $('obody'); b.innerHTML = '';
-  b.append(el('div', 'big', Object.assign(el('img'), { src: 'logo.png', alt: '', style: 'width:96px;height:96px;object-fit:contain' }), el('b', '', 'وینو (Vino)'), el('small', '', 'نسخه ۱٫۰ — مرحله اول: هویت و رابط جدید')));
+  b.append(el('div', 'big', Object.assign(el('img'), { src: 'logo.png', alt: '', style: 'width:96px;height:96px;object-fit:contain' }), el('b', '', 'وینو (Vino)'), el('small', '', 'نسخه ۳٫۰')));
   b.append(el('div', 'note', 'وینو یک پیام‌رسان متنی و تصویری است. تماس صوتی و تصویری در وینو وجود ندارد.'));
   openPage('about');
 }
@@ -756,7 +821,7 @@ async function openAdmin() {
       const rs = el('button', '', 'ریست'), dl = el('button', 'd', 'حذف');
       rs.onclick = async () => { if (confirm('اسم «' + x.name + '» ریست شود؟')) { try { await call('admin_reset', { user: x.id }); toast('انجام شد'); } catch (e) { toast(e.message); } } };
       dl.onclick = async () => { if (!confirm('«' + x.name + '» و تمام پیام‌هایش برای همیشه حذف شود و این اسم مسدود شود؟')) return; try { await call('admin_delete', { user: x.id }); toast('حذف شد'); openAdmin(); } catch (e) { toast(e.message); } };
-      r.append(el('div', 'row', avatar(x.name, 40), el('div', 'tx', el('b', '', x.name)), el('div', 'admrow', rs, dl)));
+      r.append(el('div', 'row', avatar(x.name, 40, undefined, x.avatar), el('div', 'tx', el('b', '', x.name)), el('div', 'admrow', rs, dl)));
     });
   } catch (e) { toast(e.message || 'خطا'); }
 }
@@ -828,6 +893,32 @@ function emoTab(k) {
 Object.keys(EMO).forEach(k => { const sp = el('span', '', k); sp.dataset.k = k; sp.onclick = () => emoTab(k); $('etabs').append(sp); });
 emoTab('😀');
 $('emob').onclick = () => $('emo').classList.toggle('on');
+
+/* ---------- push ---------- */
+const u8 = x => { const b = atob((x + '='.repeat((4 - x.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function swReady() {
+  if (!('serviceWorker' in navigator)) throw new Error('مرورگر شما از اعلان Push پشتیبانی نمی‌کند');
+  await navigator.serviceWorker.register('sw.js', { scope: './' });
+  return await navigator.serviceWorker.ready;
+}
+async function pushOn() {
+  if (!('PushManager' in window) || !window.Notification) throw new Error('مرورگر شما از اعلان Push پشتیبانی نمی‌کند (روی آیفون اول وینو را نصب کن)');
+  const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (p !== 'granted') throw new Error('اجازه‌ی اعلان داده نشد');
+  const reg = await swReady(), k = await call('push_key');
+  if (!k.key) throw new Error('اعلان Push روی سرور هنوز تنظیم نشده');
+  const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe();
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(k.key) });
+  await call('push_sub', { sub: sub.toJSON() }); Sv('push', '1');
+}
+async function pushOff() {
+  try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) { await call('push_unsub', { endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) {}
+  Sv('push');
+}
+async function pushSync() { // بعد از ورود دوباره، اشتراک را با سرور هماهنگ نگه می‌دارد
+  if (L('push') !== '1' || !('PushManager' in window) || Notification.permission !== 'granted') return;
+  try { const reg = await swReady(), sub = await reg.pushManager.getSubscription(); if (sub) await call('push_sub', { sub: sub.toJSON() }); else Sv('push'); } catch (e) {}
+}
 
 /* ---------- init ---------- */
 (function () {
