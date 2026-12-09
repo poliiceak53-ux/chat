@@ -191,6 +191,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
  #chat.has .chd #back{display:none}
  .msg{max-width:min(65%,32rem)}
 }
+.msg .rx{display:flex;flex-wrap:wrap;gap:.25rem;margin:.2rem 0 .1rem}.msg .rx b{font-weight:400;font-size:.78rem;background:rgba(127,127,127,.22);border-radius:1rem;padding:.05rem .45rem;cursor:pointer}.msg .rx b.me{outline:1.5px solid var(--cyan)}.msg .fw{font-size:.78rem;opacity:.85;margin-bottom:.15rem}.msg.del{font-style:italic;opacity:.75}.rxrow{display:flex;justify-content:space-around;padding:.4rem .2rem}.rxrow button{font-size:1.6rem}#pinbar{display:none;padding:.45rem .9rem;background:var(--pane);border-bottom:1px solid var(--line);font-size:.85rem;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pinbar.on{display:block}
 </style>
 <script>try{var t=localStorage.getItem('th');if(['light','dark','seoul','seoul2'].includes(t))document.documentElement.dataset.theme=t;var f=localStorage.getItem('fs');if(f)document.documentElement.style.setProperty('--fs',{sm:'14.5px',md:'16px',lg:'18px'}[f]||'16px')}catch(e){}</script>
 </head>
@@ -314,7 +315,7 @@ const J = (k, d) => { try { const v = JSON.parse(L(k)); return v == null ? d : v
 
 let S = J('s', null), me = null, peer = null, last = 0, timer = null, tickN = 0;
 let usersCache = [], replyTo = null, pendingImg = null, curPair = null, lastDay = '', prevUnread = 0, listTab = 'all', listQ = '';
-const shown = new Set();
+const shown = new Set(); let sync = '', editing = null;
 
 /* ---------- helpers ---------- */
 function ic(n, c) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'ic' + (c ? ' ' + c : '')); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; }
@@ -495,10 +496,10 @@ function attachLong(node, fn) {
 
 /* ---------- chat ---------- */
 function openChat(u) {
-  peer = u; last = 0; lastDay = ''; shown.clear(); replyTo = null; pendingImg = null; refreshStrip();
+  peer = u; last = 0; sync = ''; editing = null; $('pinbar').classList.remove('on'); lastDay = ''; shown.clear(); replyTo = null; pendingImg = null; refreshStrip();
   $('msgs').innerHTML = ''; $('cs').classList.remove('on'); $('csi').value = ''; $('msgs').classList.remove('filtering');
   $('cav').innerHTML = ''; $('cav').append(avatar(u.name, 40)); $('ctitle').textContent = u.name; $('csub').textContent = seen(u);
-  touchRecent(u.id); $('chat').classList.add('has'); document.body.classList.add('in-chat'); closeAll(); loadHist(); renderList();
+  touchRecent(u.id); $('chat').classList.add('has'); document.body.classList.add('in-chat'); closeAll(); loadHist(); loadPins(); renderList();
 }
 function closeChat() { peer = null; $('chat').classList.remove('has'); document.body.classList.remove('in-chat'); $('emo').classList.remove('on'); if (S) renderList(); }
 $('back').onclick = () => { closeChat(); loadUsers(); };
@@ -521,43 +522,82 @@ function addText(box, text) {
 }
 function bubble(box, x, mine, label) {
   const dt = new Date(x.created_at), dk = dt.toDateString();
-  if (box._day !== dk) { box._day = dk; box.append(el('div', 'day', dayLabel(dt))); }
-  const d = el('div', 'msg ' + (mine ? 'mine' : 'their')); d.dataset.t = String(x.body || '').toLowerCase();
-  if (x.reply) {
-    const q = el('div', 'quote', x.reply.body || (x.reply.photo ? '📷 عکس' : ''));
-    q.onclick = () => { const o = box.querySelector('[data-id="' + x.reply.id + '"]'); if (o) { o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('hit'); setTimeout(() => o.classList.remove('hit'), 1200); } };
-    d.append(q);
+  const old = box.querySelector('.msg[data-id="' + x.id + '"]');
+  if (!old && box._day !== dk) { box._day = dk; box.append(el('div', 'day', dayLabel(dt))); }
+  const d = el('div', 'msg ' + (mine ? 'mine' : 'their') + (x.deleted ? ' del' : '')); d.dataset.t = String(x.body || '').toLowerCase();
+  if (x.deleted) d.append('🚫 این پیام حذف شد');
+  else {
+    if (x.fwd) d.append(el('div', 'fw', '↪ فوروارد از ' + x.fwd));
+    if (x.reply) {
+      const q = el('div', 'quote', x.reply.body || (x.reply.photo ? '📷 عکس' : ''));
+      q.onclick = () => { const o = box.querySelector('[data-id="' + x.reply.id + '"]'); if (o) { o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('hit'); setTimeout(() => o.classList.remove('hit'), 1200); } };
+      d.append(q);
+    }
+    if (x.url) {
+      const im = el('img'); im.src = x.url; im.alt = '';
+      im.onload = () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 500) box.scrollTop = box.scrollHeight; };
+      im.onclick = () => { $('lbi').src = x.url; $('lb').classList.add('on'); };
+      d.append(im);
+    }
+    if (x.body) { const tx = el('div'); tx.dir = 'auto'; addText(tx, x.body); d.append(tx); }
+    const rx = {}; (x.rx || []).forEach(([e, u]) => { const r = rx[e] || (rx[e] = { n: 0, me: false }); r.n++; if (u === me) r.me = true; });
+    if (Object.keys(rx).length) {
+      const row = el('div', 'rx');
+      Object.entries(rx).forEach(([e, r]) => { const c = el('b', r.me ? 'me' : '', e + (r.n > 1 ? ' ' + r.n : '')); if (!label) c.onclick = () => react(x, e); row.append(c); });
+      d.append(row);
+    }
   }
-  if (x.url) {
-    const im = el('img'); im.src = x.url; im.alt = '';
-    im.onload = () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 500) box.scrollTop = box.scrollHeight; };
-    im.onclick = () => { $('lbi').src = x.url; $('lb').classList.add('on'); };
-    d.append(im);
-  }
-  if (x.body) { const tx = el('div'); tx.dir = 'auto'; addText(tx, x.body); d.append(tx); }
-  d.append(el('small', '', (label ? label + ' · ' : '') + dt.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })));
+  const tm = dt.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  d.append(el('small', '', (label ? label + ' · ' : '') + (x.pinned ? '📌 ' : '') + (x.edited ? 'ویرایش‌شده · ' : '') + tm + (mine && !label && !x.deleted ? (x.read ? ' ✓✓' : ' ✓') : '')));
   d.dataset.id = x.id;
-  if (!label) {
-    attachLong(d, () => sheet([
-      { ic: 'reply', t: 'پاسخ', fn: () => setReply(x) },
-      ...(x.body ? [{ ic: 'copy', t: 'کپی متن', fn: () => { (navigator.clipboard ? navigator.clipboard.writeText(x.body) : Promise.reject()).then(() => toast('کپی شد'), () => toast('کپی ممکن نبود')); } }] : [])
-    ]));
-    d.ondblclick = () => setReply(x);
-  }
-  box.append(d);
+  if (!label && !x.deleted) { attachLong(d, () => menu(x, mine)); d.ondblclick = () => setReply(x); }
+  if (old) old.replaceWith(d); else box.append(d);
 }
 $('lb').onclick = () => { $('lb').classList.remove('on'); $('lbi').src = ''; };
 async function loadHist() {
   if (!peer) return;
   const p = peer;
   try {
-    const j = await call('history', { with: p.id, after: last });
-    if (peer !== p || !j.messages.length) return;
-    const m = $('msgs'), atEnd = !last || m.scrollHeight - m.scrollTop - m.clientHeight < 90;
-    j.messages.forEach(x => { last = Math.max(last, x.id); if (shown.has(x.id)) return; shown.add(x.id); bubble(m, x, x.from_id === me); });
+    const j = await call('history', { with: p.id, after: last, since: sync });
+    if (peer !== p) return;
+    if (j.now) sync = j.now;
+    if (!j.messages.length) return;
+    const m = $('msgs'), atEnd = !last || m.scrollHeight - m.scrollTop - m.clientHeight < 90; let upd = false;
+    j.messages.forEach(x => { last = Math.max(last, x.id); if (shown.has(x.id)) upd = true; shown.add(x.id); bubble(m, x, x.from_id === me); });
+    if (upd) loadPins();
     if ($('csi').value) filterMsgs();
     if (atEnd) m.scrollTop = m.scrollHeight;
   } catch (e) {}
+}
+const pinbar = document.createElement('div'); pinbar.id = 'pinbar'; $('msgs').before(pinbar);
+async function loadPins() {
+  const p = peer; if (!p) return;
+  try {
+    const j = await call('pins', { with: p.id }); if (peer !== p) return;
+    const l = j.messages[j.messages.length - 1]; pinbar.classList.toggle('on', !!l);
+    if (l) {
+      pinbar.textContent = '📌 ' + (l.body || '📷 عکس') + (j.messages.length > 1 ? ' (+' + (j.messages.length - 1) + ')' : '');
+      pinbar.onclick = () => { const o = $('msgs').querySelector('.msg[data-id="' + l.id + '"]'); if (o) { o.scrollIntoView({ block: 'center', behavior: 'smooth' }); o.classList.add('hit'); setTimeout(() => o.classList.remove('hit'), 1200); } else toast('پیام سنجاق‌شده در بخش قدیمی‌تر گفتگوست'); };
+    }
+  } catch (e) {}
+}
+async function act(a, d, after) { try { await call(a, d); await loadHist(); if (after) after(); } catch (e) { toast(e.message); } }
+function react(x, e) { act('react', { id: x.id, emoji: e }); }
+function fwdTo(x) {
+  if (!usersCache.length) return toast('مخاطبی برای فوروارد نیست');
+  sheet(usersCache.map(u => ({ ic: 'user', t: u.name, fn: () => act('forward', { id: x.id, to: u.id }, () => toast('فوروارد شد')) })));
+}
+function menu(x, mine) {
+  const it = [{ ic: 'reply', t: 'پاسخ', fn: () => setReply(x) }];
+  if (x.body) it.push({ ic: 'copy', t: 'کپی متن', fn: () => { (navigator.clipboard ? navigator.clipboard.writeText(x.body) : Promise.reject()).then(() => toast('کپی شد'), () => toast('کپی ممکن نبود')); } });
+  it.push({ ic: 'pin', t: x.pinned ? 'برداشتن سنجاق' : 'سنجاق پیام', fn: () => act('pin', { id: x.id, on: !x.pinned }, loadPins) });
+  it.push({ ic: 'send', t: 'فوروارد', fn: () => fwdTo(x) });
+  if (mine && x.body) it.push({ ic: 'type', t: 'ویرایش', fn: () => { editing = x; replyTo = null; pendingImg = null; $('txt').value = x.body; autoGrow(); refreshStrip(); $('txt').focus(); } });
+  if (mine) it.push({ ic: 'trash', t: 'حذف برای هر دو طرف', red: true, fn: () => sheet([{ ic: 'trash', t: 'تأیید حذف (برگشت‌ناپذیر)', red: true, fn: () => act('delete', { id: x.id }) }]) });
+  sheet(it);
+  const row = el('div', 'rxrow');
+  ['👍', '❤️', '😂', '😮', '😢', '🙏'].forEach(e => { const b = el('button', '', e); b.onclick = () => { $('sheet').classList.remove('on'); react(x, e); }; row.append(b); });
+  $('sbox').prepend(row);
 }
 $('msgs').addEventListener('scroll', () => { const m = $('msgs'); $('fab').classList.toggle('on', m.scrollHeight - m.scrollTop - m.clientHeight > 300); });
 $('fab').onclick = () => { const m = $('msgs'); m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }); };
@@ -565,12 +605,15 @@ async function send() {
   const t = $('txt').value.trim();
   if ((!t && !pendingImg) || !peer) return;
   $('txt').value = ''; autoGrow(); $('send').disabled = true;
-  try { await call('send', { to: peer.id, body: t, reply_to: replyTo && replyTo.id, image: pendingImg }); replyTo = null; pendingImg = null; refreshStrip(); touchRecent(peer.id); await loadHist(); const m = $('msgs'); m.scrollTop = m.scrollHeight; }
-  catch (e) { $('txt').value = t; autoGrow(); toast(e.message); }
+  try {
+    if (editing) { await call('edit', { id: editing.id, body: t }); editing = null; refreshStrip(); await loadHist(); }
+    else { await call('send', { to: peer.id, body: t, reply_to: replyTo && replyTo.id, image: pendingImg }); replyTo = null; pendingImg = null; refreshStrip(); touchRecent(peer.id); await loadHist(); const m = $('msgs'); m.scrollTop = m.scrollHeight; }
+  } catch (e) { $('txt').value = t; autoGrow(); toast(e.message); }
   $('send').disabled = false;
 }
 function refreshStrip() {
   const parts = [];
+  if (editing) parts.push('ویرایش پیام');
   if (replyTo) parts.push('پاسخ: ' + (replyTo.body || '📷 عکس'));
   if (pendingImg) parts.push('عکس آماده ارسال');
   $('strip').style.display = parts.length ? 'flex' : 'none';
@@ -578,7 +621,7 @@ function refreshStrip() {
   $('simg').hidden = !pendingImg; if (pendingImg) $('simg').src = pendingImg;
 }
 function setReply(x) { replyTo = x; refreshStrip(); $('txt').focus(); }
-$('sx').onclick = () => { replyTo = null; pendingImg = null; refreshStrip(); };
+$('sx').onclick = () => { if (editing) { $('txt').value = ''; autoGrow(); } editing = null; replyTo = null; pendingImg = null; refreshStrip(); };
 $('att').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
