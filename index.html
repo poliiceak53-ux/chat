@@ -318,7 +318,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 
 <script>
 const API = 'https://llilajtvovjadkohwajc.supabase.co/functions/v1/api';
-const RT_URL = API;
+const RT_URL = API.replace(/api$/, 'rt');
 const $ = id => document.getElementById(id);
 const nf = new Intl.NumberFormat('fa-IR');
 const L = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -436,7 +436,7 @@ function rtStop() {
 async function rtStart() {
   if (!S || ws || rtBad || !window.WebSocket) return;
   let k;
-  try { k = await rtCall({ action: 'rt_key' }); } catch (e) { if (!rtBad && /rt(400|401|403|404)/.test(String(e.message))) rtBad = true; rtLater(); return; }
+  try { k = await rtCall({ action: 'rt_key' }); } catch (e) { if (!rtBad && /rt(401|404|403)/.test(String(e.message))) rtBad = true; rtLater(); return; }
   if (!S || ws) return;
   if (!k.key || !k.topic) { rtBad = true; return; }
   const topic = 'realtime:' + k.topic;
