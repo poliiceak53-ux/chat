@@ -318,6 +318,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 
 <script>
 const API = 'https://llilajtvovjadkohwajc.supabase.co/functions/v1/api';
+const RT_URL = API.replace(/api$/, 'rt');
 const $ = id => document.getElementById(id);
 const nf = new Intl.NumberFormat('fa-IR');
 const L = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -402,12 +403,67 @@ function buildDrawer() {
   d.append(list);
 }
 
+/* ---------- real-time (Supabase Realtime Broadcast) ---------- */
+let ws = null, rtOk = false, rtBad = false, rtRetry = 3000, rtT = null, rtHb = null, rtRef = 1, rtDeb = null;
+async function rtCall(p) {
+  const r = await fetch(RT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: S && S.token, ...p }) });
+  if (!r.ok) throw new Error('rt' + r.status);
+  return r.json();
+}
+function rtNotify(p) { if (rtBad || !S) return; rtCall({ action: 'rt_notify', ...p }).catch(() => {}); }
+function afterCall(a, d, j) {
+  try {
+    let p = null;
+    if (['send', 'edit', 'delete', 'react', 'pin'].includes(a)) { if (peer && !peer.isChat) p = { to: [peer.id] }; }
+    else if (['chat_send', 'chat_edit', 'chat_delete', 'chat_react', 'chat_pin'].includes(a)) { if (peer && peer.isChat) p = { chat: peer.id }; }
+    else if (a === 'forward') p = d.to_chat ? { chat: d.to_chat } : { to: [d.to] };
+    else if (a === 'chat_forward') p = d.to_chat ? { chat: d.to_chat } : { to: [d.to_user] };
+    else if (['chat_update', 'chat_avatar', 'chat_invite_reset'].includes(a)) p = { chat: d.chat };
+    else if (a === 'chat_join') p = { chat: d.chat || j.id };
+    else if (a === 'chat_member') p = { chat: d.chat, to: [d.user] };
+    else if (a === 'chat_create' && Array.isArray(d.members) && d.members.length) p = { to: d.members };
+    if (p) rtNotify(p);
+  } catch (e) {}
+}
+function rtPing() {
+  clearTimeout(rtDeb);
+  rtDeb = setTimeout(() => { if (!S) return; loadUsers(); if (peer) loadHist(); }, 120);
+}
+function rtStop() {
+  rtOk = false; clearTimeout(rtT); clearInterval(rtHb);
+  if (ws) { const w = ws; ws = null; w.onclose = w.onerror = w.onmessage = null; try { w.close(); } catch (e) {} }
+}
+async function rtStart() {
+  if (!S || ws || rtBad || !window.WebSocket) return;
+  let k;
+  try { k = await rtCall({ action: 'rt_key' }); } catch (e) { if (!rtBad && /rt(401|404|403)/.test(String(e.message))) rtBad = true; rtLater(); return; }
+  if (!S || ws) return;
+  if (!k.key || !k.topic) { rtBad = true; return; }
+  const topic = 'realtime:' + k.topic;
+  try {
+    const w = new WebSocket(k.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(k.key) + '&vsn=1.0.0');
+    ws = w;
+    w.onopen = () => {
+      w.send(JSON.stringify({ topic, event: 'phx_join', payload: { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [] } }, ref: String(rtRef++) }));
+      clearInterval(rtHb); rtHb = setInterval(() => { if (w.readyState === 1) w.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(rtRef++) })); }, 25000);
+    };
+    w.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.topic === topic && m.event === 'phx_reply') { rtOk = !!(m.payload && m.payload.status === 'ok'); if (rtOk) { rtRetry = 3000; rtPing(); } }
+      else if (m.topic === topic && m.event === 'broadcast') rtPing();
+    };
+    w.onclose = w.onerror = () => { if (ws !== w) return; ws = null; rtOk = false; clearInterval(rtHb); rtLater(); };
+  } catch (e) { ws = null; rtLater(); }
+}
+function rtLater() { clearTimeout(rtT); rtT = setTimeout(rtStart, rtRetry); rtRetry = Math.min(rtRetry * 2, 60000); }
+
 /* ---------- auth ---------- */
 async function call(action, data = {}) {
   const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, token: S && S.token, ...data }) });
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (r.status === 401 && action !== 'login') { logout(); throw new Error('auth'); }
   if (!r.ok) throw new Error(j.error || 'خطا در ارتباط');
+  afterCall(action, data, j);
   return j;
 }
 function devKey() {
@@ -426,21 +482,22 @@ $('lf').onsubmit = async e => {
 function start() {
   $('login').classList.remove('on'); usersCache = []; listQ = ''; $('q').value = '';
   renderTabs(); loadUsers();
-  clearInterval(timer); tickN = 0; timer = setInterval(tick, 4000); pushSync(); setTimeout(checkJoin, 900);
+  clearInterval(timer); tickN = 0; timer = setInterval(tick, 4000); pushSync(); setTimeout(checkJoin, 900); rtBad = false; rtRetry = 3000; rtStart();
 }
 function logout() {
-  clearInterval(timer); closeChat(); closeAll(); closeDrawer(); S = null; Sv('s');
+  clearInterval(timer); rtStop(); closeChat(); closeAll(); closeDrawer(); S = null; Sv('s');
   document.title = 'وینو'; $('login').classList.add('on');
 }
 function tick() {
   if (document.hidden) return;
   tickN++;
+  if (rtOk) { if (tickN % 2 === 0) loadUsers(); if (peer && tickN % 5 === 0) loadHist(); return; }
   if (peer) loadHist();
   if (!peer || tickN % 3 === 0) loadUsers();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
-  else { if (S) tick(); if (hiddenAt && Date.now() - hiddenAt > 20000) lockApp(); }
+  else { if (S) { tick(); if (!ws && !rtBad) { rtRetry = 3000; rtStart(); } } if (hiddenAt && Date.now() - hiddenAt > 20000) lockApp(); }
 });
 
 /* ---------- chat list ---------- */
@@ -597,7 +654,9 @@ async function loadHist() {
     if (j.now) sync = j.now;
     if (!j.messages.length) return;
     const m = $('msgs'), atEnd = !last || m.scrollHeight - m.scrollTop - m.clientHeight < 90; let upd = false;
-    j.messages.forEach(x => { last = Math.max(last, x.id); if (shown.has(x.id)) upd = true; shown.add(x.id); bubble(m, x, x.from_id === me); });
+    let inc = false;
+    j.messages.forEach(x => { last = Math.max(last, x.id); if (shown.has(x.id)) upd = true; else if (x.from_id !== me) inc = true; shown.add(x.id); bubble(m, x, x.from_id === me); });
+    if (inc && !p.isChat) rtNotify({ to: [p.id] });
     if (upd) loadPins();
     if ($('csi').value) filterMsgs();
     if (atEnd) m.scrollTop = m.scrollHeight;
@@ -905,6 +964,8 @@ function openUser(u) {
 }
 function openSettings() {
   const b = $('sbody'); b.innerHTML = '';
+  b.append(el('div', 'sec', 'اتصال'));
+  b.append(el('div', 'card', item('globe', 'ارتباط لحظه‌ای', rtOk ? 'فعال ✅ پیام‌ها بلافاصله می‌رسند' : rtBad ? 'راه‌اندازی نشده؛ پیام‌ها هر ۴ ثانیه بررسی می‌شوند' : 'در حال اتصال یا غیرفعال؛ پیام‌ها هر ۴ ثانیه بررسی می‌شوند (برای تلاش دوباره لمس کن)', () => { rtBad = false; rtRetry = 3000; rtStop(); rtStart(); toast('در حال اتصال...'); setTimeout(openSettings, 2500); })));
   b.append(el('div', 'sec', 'ظاهر'));
   const c1 = el('div', 'card', el('div', 'it', ic('sliders'), el('div', 'tx', el('b', '', 'تم برنامه'))));
   const cur = curTheme(); const tl = el('div'); c1.append(tl);
@@ -988,7 +1049,7 @@ function openAccount() {
 }
 function openAbout() {
   const b = $('obody'); b.innerHTML = '';
-  b.append(el('div', 'big', Object.assign(el('img'), { src: 'logo.png', alt: '', style: 'width:96px;height:96px;object-fit:contain' }), el('b', '', 'وینو (Vino)'), el('small', '', 'نسخه ۴٫۰')));
+  b.append(el('div', 'big', Object.assign(el('img'), { src: 'logo.png', alt: '', style: 'width:96px;height:96px;object-fit:contain' }), el('b', '', 'وینو (Vino)'), el('small', '', 'نسخه ۵٫۰')));
   b.append(el('div', 'note', 'وینو یک پیام‌رسان متنی و تصویری است. تماس صوتی و تصویری در وینو وجود ندارد.'));
   openPage('about');
 }
