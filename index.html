@@ -84,7 +84,18 @@ input.f:focus{border-color:var(--blue)}
 .tabs{display:flex;gap:.4rem;padding:0 .8rem .5rem;overflow-x:auto;scrollbar-width:none}
 .tabs button{padding:.4rem .9rem;border-radius:99px;background:var(--inbg);color:var(--mute);font-size:.85rem;white-space:nowrap}
 .tabs button.on{background:var(--grad);color:#fff;font-weight:700}
-#users{flex:1;overflow:auto}
+#side{position:relative}
+#users{flex:1;overflow:auto;padding-bottom:5rem}
+#pen{position:absolute;bottom:1.2rem;left:1.1rem;width:3.2rem;height:3.2rem;border-radius:1rem;background:var(--grad);color:#fff;display:grid;place-items:center;box-shadow:0 6px 16px rgba(90,44,240,.45);z-index:5}
+#susp{display:none;position:fixed;inset:0;z-index:300;background:var(--pane);flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;text-align:center}
+#susp.on{display:flex}
+#susp b{color:#ff3b4e;font-size:1.5rem}
+#ask3{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90;display:flex;align-items:center;justify-content:center}
+#ask3 div.bx{background:var(--pane);padding:1.1rem;border-radius:1.2rem;width:min(340px,92vw);display:flex;flex-direction:column;gap:.6rem}
+#ask3 button{padding:.7rem;border-radius:.8rem;background:var(--inbg)}
+.rpt{padding:.8rem;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:.3rem;font-size:.88rem}
+.rpt small{color:var(--mute);white-space:pre-wrap}
+.badred{color:#ff3b4e}
 .row{background:var(--rowbg,transparent);border-bottom:1px solid var(--rline,transparent);display:flex;align-items:center;gap:.8rem;padding:.65rem .9rem;cursor:pointer;user-select:none;-webkit-user-select:none}
 .row:hover,.row:active{background:var(--hover)}
 .row .tx{flex:1;min-width:0}
@@ -242,6 +253,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></symbol>
 <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
@@ -260,7 +272,6 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
     <button id="go" class="btn" type="submit">ورود</button>
     <button id="tgl" class="btn ghost" type="button">گوشی جدید؟ ورود با کد انتقال</button>
   </form>
-  <p class="note" style="text-align:center;max-width:340px">توجه: مدیر سیستم می‌تواند پیام‌ها و عکس‌ها را ببیند.</p>
 </section>
 
 <div id="app">
@@ -272,6 +283,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
     <div class="srch"><svg class="ic"><use href="#i-search"/></svg><input id="q" placeholder="جست‌وجوی کاربران..." autocomplete="off"></div>
     <div class="tabs" id="tabs"></div>
     <div id="users"></div>
+    <button id="pen" aria-label="گفتگوی جدید"><svg class="ic"><use href="#i-pen"/></svg></button>
   </aside>
   <main id="chat">
     <div id="cempty"><img src="logo.png" alt=""><div>یک گفتگو را انتخاب کنید</div></div>
@@ -312,7 +324,10 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 <section id="privacy" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>حریم خصوصی و امنیت</h1></div></div><div class="pg" id="vbody"></div></section>
 <section id="account" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>مدیریت حساب</h1></div></div><div class="pg" id="abody"></div></section>
 <section id="about" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>درباره وینو</h1></div></div><div class="pg" id="obody"></div></section>
-<section id="admin" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>مدیریت</h1></div></div><div class="pg"><div class="sec">گفتگوها (برای دیدن، لمس کنید)</div><div class="card" id="pairs"></div><div class="sec">کاربران (ریست: وقتی کسی گوشی عوض کرده | حذف: برای همیشه)</div><div class="card" id="resets"></div></div></section>
+<section id="admin" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>مدیریت</h1></div></div><div class="pg"><div class="card" id="rpbtn"></div><div class="sec">گفتگوها (برای دیدن، لمس کنید)</div><div class="card" id="pairs"></div><div class="sec">کاربران (برای تعلیق، تغییر نام، ریست یا حذف لمس کنید)</div><div class="card" id="resets"></div></div></section>
+<section id="people" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>گفتگوی جدید</h1></div></div><div class="srch" style="max-width:640px;width:calc(100% - 1.6rem);margin:.6rem auto 0"><svg class="ic"><use href="#i-search"/></svg><input id="pq" placeholder="جست‌وجوی کاربران..." autocomplete="off"></div><div class="pg" id="plbody"></div></section>
+<section id="reports" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>گزارش‌ها</h1></div></div><div class="pg" id="rpbody"></div></section>
+<div id="susp"><b>شما تعلیق شده‌اید</b><div>تا زمان رفع تعلیق نمی‌توانید پیام بفرستید یا دریافت کنید.</div><button class="btn ghost" id="suspx">خروج از حساب</button></div>
 <section id="achat" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1 id="atitle"></h1><button class="ib" id="aref" aria-label="بروزرسانی"><svg class="ic"><use href="#i-down"/></svg></button></div></div><div id="amsgs" class="msgs" style="max-width:640px;width:100%;margin:0 auto"></div></section>
 
 <section id="newchat" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1 id="nctitle"></h1></div></div><div class="pg" id="ncbody"></div></section>
@@ -330,7 +345,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
   <p id="lerr"></p>
   <button id="lok" class="btn">باز کردن</button>
   <button id="lfp" class="btn ghost" hidden>اثر انگشت / قفل گوشی</button>
-  <p class="note">رمز را فراموش کردی؟ حافظه مرورگر را پاک کن و از مدیر بخواه اسمت را «ریست» کند.</p>
+  <p class="note">اگر مرورگرت پاک شده یا گوشی را عوض کرده‌ای، با پشتیبانی وینو تماس بگیر.</p>
 </section>
 
 <div id="pinbox"><div class="box"><div id="pinttl" style="font-weight:700"></div><input id="pinin" class="f" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="text-align:center"><div style="display:flex;gap:.5rem"><button id="pinok" class="btn" style="flex:1">تأیید</button><button id="pincx" class="btn ghost" style="flex:1">لغو</button></div></div></div>
@@ -344,7 +359,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 const API = 'https://llilajtvovjadkohwajc.supabase.co/functions/v1/api';
 const FN = n => API.slice(0, -3) + n;
 const RT_URL = FN('rt');
-const urlFor = a => /^(media_|saved_)/.test(a) ? FN('media') : /^(contacts_|transfer_|account_)/.test(a) ? FN('extra') : API;
+const urlFor = a => /^(convos$|report_|reports_|admin_(users|suspend|rename|username|user_delete|edit|msg_edit|msg_delete)$)/.test(a) ? FN('mod') : /^(media_|saved_)/.test(a) ? FN('media') : /^(contacts_|transfer_|account_)/.test(a) ? FN('extra') : API;
 const $ = id => document.getElementById(id);
 const nf = new Intl.NumberFormat('fa-IR');
 const L = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -352,7 +367,7 @@ const Sv = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStora
 const J = (k, d) => { try { const v = JSON.parse(L(k)); return v == null ? d : v; } catch (e) { return d; } };
 
 let S = J('s', null), MP = null, me = null, peer = null, last = 0, timer = null, tickN = 0;
-let CT = new Set(), upl = null, CH = [], usersCache = [], replyTo = null, pendingImg = null, curPair = null, lastDay = '', prevUnread = 0, listTab = 'all', listQ = '';
+let CV = null, CT = new Set(), upl = null, CH = [], usersCache = [], replyTo = null, pendingImg = null, curPair = null, lastDay = '', prevUnread = 0, listTab = 'all', listQ = '';
 const shown = new Set(); let sync = '', editing = null;
 
 /* ---------- helpers ---------- */
@@ -419,7 +434,7 @@ $('scrim').onclick = closeDrawer; $('menu').onclick = openDrawer;
 
 function buildDrawer() {
   const d = $('drawer'); d.innerHTML = '';
-  d.append(el('div', 'dh', avatar(S.name, 64, undefined, MP && MP.avatar), el('b', '', S.name), el('small', '', S.role === 'admin' ? 'مدیر' : 'کاربر')));
+  d.append(el('div', 'dh', avatar(S.name, 64, undefined, MP && MP.avatar), el('b', '', S.name), el('small', '', 'کاربر')));
   const list = el('div', '', '');
   const go = f => () => { closeDrawer(); f(); };
   [['user', 'پروفایل من', go(openMyProfile)], ['users', 'مخاطبین', go(openContacts)], ['bookmark', 'پیام‌های ذخیره‌شده', go(openSaved)], ['users', 'گروه جدید', go(() => openNewChat('group'))], ['mega', 'کانال جدید', go(() => openNewChat('channel'))], ['search', 'یافتن کانال و گروه', go(openFindChat)], ['folder', 'رسانه‌ها و فایل‌ها', go(openGallery)],
@@ -440,8 +455,8 @@ function rtNotify(p) { if (rtBad || !S) return; rtCall({ action: 'rt_notify', ..
 function afterCall(a, d, j) {
   try {
     let p = null;
-    if (['send', 'edit', 'delete', 'react', 'pin'].includes(a)) { if (peer && !peer.isChat) p = { to: [peer.id] }; }
-    else if (['chat_send', 'chat_edit', 'chat_delete', 'chat_react', 'chat_pin'].includes(a)) { if (peer && peer.isChat) p = { chat: peer.id }; }
+    if (['send', 'edit', 'delete', 'react', 'pin'].includes(a) || (a === 'admin_edit' && !(peer && peer.isChat))) { if (peer && !peer.isChat) p = { to: [peer.id] }; }
+    else if (['chat_send', 'chat_edit', 'chat_delete', 'chat_react', 'chat_pin'].includes(a) || (a === 'admin_edit' && peer && peer.isChat)) { if (peer && peer.isChat) p = { chat: peer.id }; }
     else if (a === 'forward') p = d.to_chat ? { chat: d.to_chat } : { to: [d.to] };
     else if (a === 'chat_forward') p = d.to_chat ? { chat: d.to_chat } : { to: [d.to_user] };
     else if (['chat_update', 'chat_avatar', 'chat_invite_reset'].includes(a)) p = { chat: d.chat };
@@ -454,7 +469,7 @@ function afterCall(a, d, j) {
   } catch (e) {}
 }
 function rtPing() {
-  clearTimeout(rtDeb);
+  recFlag = true; clearTimeout(rtDeb);
   rtDeb = setTimeout(() => { if (!S) return; loadUsers(); if (peer) loadHist(); }, 120);
 }
 function rtStop() {
@@ -491,6 +506,7 @@ async function call(action, data = {}) {
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (r.status === 401 && action !== 'login' && !j.error) throw new Error('تنظیم Verify JWT این Function را خاموش کن');
   if (r.status === 401 && action !== 'login') { logout(); throw new Error('auth'); }
+  if (j.error === 'suspended') { showSusp(); throw new Error('suspended'); }
   if (!r.ok) throw new Error(j.error || 'خطا در ارتباط');
   afterCall(action, data, j);
   return j;
@@ -513,7 +529,7 @@ $('lf').onsubmit = async e => {
 function start() {
   $('login').classList.remove('on'); usersCache = []; listQ = ''; $('q').value = '';
   renderTabs(); loadUsers();
-  clearInterval(timer); tickN = 0; timer = setInterval(tick, 4000); pushSync(); setTimeout(checkJoin, 900); loadContacts(); rtBad = false; rtRetry = 3000; rtStart();
+  clearInterval(timer); tickN = 0; timer = setInterval(tick, 4000); pushSync(); setTimeout(checkJoin, 900); loadContacts(); loadConvos(); rtBad = false; rtRetry = 3000; rtStart();
 }
 function logout() {
   clearInterval(timer); rtStop(); closeChat(); closeAll(); closeDrawer(); S = null; Sv('s');
@@ -553,9 +569,9 @@ async function loadUsers() {
     const total = j.users.reduce((a, u) => a + (isLocked(u.id) ? 0 : u.unread || 0), 0) + CH.reduce((a, c) => a + (c.unread || 0), 0);
     document.title = (total ? '(' + nf.format(total) + ') ' : '') + 'وینو';
     if (total > prevUnread && L('notif') === '1' && L('push') !== '1' && document.hidden && window.Notification && Notification.permission === 'granted') { try { new Notification('وینو', { body: 'پیام جدید دارید', icon: 'logo.png' }); } catch (e) {} }
-    prevUnread = total; renderList();
+    $('susp').classList.remove('on'); prevUnread = total; renderList();
   } catch (e) {
-    if (e && e.message && e.message !== 'auth' && !usersCache.length) {
+    if (e && e.message && e.message !== 'auth' && e.message !== 'suspended' && !usersCache.length) {
       const u = $('users'); u.innerHTML = '';
       u.append(el('div', 'banner', 'ارتباط با سرور برقرار نشد (' + e.message + '). چند ثانیه صبر کن یا VPN را روشن کن.'));
     }
@@ -567,12 +583,13 @@ function renderList() {
   const uq = listQ.replace(/^@/, '');
   let a = usersCache.filter(u => u.name.toLowerCase().includes(listQ) || (uq && (u.username || '').includes(uq)));
   let g = CH.filter(c => c.name.toLowerCase().includes(listQ) || (uq && (c.handle || '').toLowerCase().includes(uq)));
+  if (CV && !listQ && listTab !== 'contacts') a = a.filter(u => CV.has(u.id) || u.unread || P.includes(u.id) || (peer && peer.id === u.id));
   if (listTab === 'unread') { a = a.filter(u => u.unread && !isLocked(u.id)); g = g.filter(c => c.unread); }
   if (listTab === 'pinned') { a = a.filter(u => P.includes(u.id)); g = g.filter(c => P.includes(c.id)); }
   if (listTab === 'online') { a = a.filter(isOn); g = []; }
   if (listTab === 'contacts') { a = a.filter(u => CT.has(u.id)); g = []; }
   const all = [...g, ...a];
-  const score = u => (P.includes(u.id) ? 4e15 : 0) + (u.unread && !isLocked(u.id) ? 2e15 : 0) + (R[u.id] || 0);
+  const score = u => (P.includes(u.id) ? 4e15 : 0) + (u.unread && !isLocked(u.id) ? 2e15 : 0) + Math.max(R[u.id] || 0, CV && CV.get(u.id) ? +new Date(CV.get(u.id)) : 0);
   all.sort((x, y) => score(y) - score(x) || String(x.name).localeCompare(String(y.name), 'fa'));
   all.forEach(u => {
     const lk = isLocked(u.id), r = el('div', 'row');
@@ -603,8 +620,8 @@ function renderList() {
     box.append(el('div', 'sec', 'پیام‌ها'));
     sRes.forEach(m => { const u = m.chat ? CH.find(x => x.id === m.chat) : usersCache.find(x => x.id === m.peer); if (!u) return; const r = el('div', 'row', avatar(u.name, 44, undefined, u.avatar), el('div', 'tx', el('b', '', u.name), el('small', '', (m.mine ? 'شما: ' : '') + m.body))); r.onclick = () => u.isChat ? openChat(u) : guardOpen(u); box.append(r); });
   }
-  if (!all.length && !sRes.length) box.append(el('div', 'empty', usersCache.length || CH.length ? 'موردی پیدا نشد.' : 'هنوز کاربر دیگری وارد نشده است.'));
-  else if (all.length) box.append(el('div', 'empty', nf.format(usersCache.length) + ' کاربر · ' + nf.format(CH.length) + ' گروه و کانال · برای سنجاق، روی گفتگو نگه دارید'));
+  if (!all.length && !sRes.length) box.append(el('div', 'empty', listQ || listTab !== 'all' || !CV ? 'موردی پیدا نشد.' : 'هنوز گفتگویی نداری. با دکمه‌ی مداد پایین با کسی شروع کن.'));
+  else if (all.length) box.append(el('div', 'empty', 'برای سنجاق یا قفل، روی گفتگو نگه دارید'));
 }
 function attachLong(node, fn) {
   let t = null, x = 0, y = 0;
@@ -669,6 +686,7 @@ function bubble(box, x, mine, label) {
   d.append(el('small', '', (label ? label + ' · ' : '') + (x.pinned ? '📌 ' : '') + (x.edited ? 'ویرایش‌شده · ' : '') + tm + (mine && !label && !x.deleted && !(peer && peer.isChat) ? (x.read ? ' ✓✓' : ' ✓') : '')));
   d.dataset.id = x.id;
   if (!label && !x.deleted) { attachLong(d, () => menu(x, mine)); d.ondblclick = () => setReply(x); }
+  if (box.id === 'amsgs') d.onclick = () => adminMsgMenu(x);
   if (old) old.replaceWith(d); else box.append(d);
 }
 $('lb').onclick = () => { $('lb').classList.remove('on'); $('lbi').src = ''; };
@@ -679,6 +697,7 @@ async function loadHist() {
     const j = await call(p.isChat ? 'chat_history' : 'history', p.isChat ? { chat: p.id, after: last, since: sync } : { with: p.id, after: last, since: sync });
     if (peer !== p) return;
     if (j.now) sync = j.now;
+    histN++; if (recFlag || histN % 8 === 0) { recFlag = false; reconcile(p); }
     if (!j.messages.length) return;
     const m = $('msgs'), atEnd = !last || m.scrollHeight - m.scrollTop - m.clientHeight < 90; let upd = false;
     let inc = false;
@@ -709,6 +728,7 @@ function menu(x, mine) {
   const gc = peer && peer.isChat ? peer : null;
   if (!gc || isAdm(gc)) it.push({ ic: 'pin', t: x.pinned ? 'برداشتن سنجاق' : 'سنجاق پیام', fn: () => act('pin', { id: x.id, on: !x.pinned }, loadPins) });
   it.push({ ic: 'send', t: 'فوروارد', fn: () => fwdTo(x) });
+  if (!mine) it.push({ ic: 'shield', t: 'گزارش پیام', fn: () => reportFlow({ kind: 'message', src: peer && peer.isChat ? 'chat' : 'dm', id: x.id }) });
   it.push({ ic: 'bookmark', t: 'ذخیره در پیام‌های ذخیره‌شده', fn: () => call('media_forward', { src: peer && peer.isChat ? 'chat' : 'dm', id: x.id, dest: 'saved' }).then(() => toast('ذخیره شد'), e => toast(e.message)) });
   if (x.url) it.push({ ic: 'down', t: 'باز کردن / دانلود', fn: () => window.open(x.url, '_blank', 'noopener') });
   if (mine && x.body) it.push({ ic: 'type', t: 'ویرایش', fn: () => { editing = x; replyTo = null; pendingImg = null; $('txt').value = x.body; autoGrow(); refreshStrip(); $('txt').focus(); } });
@@ -726,8 +746,8 @@ async function send() {
   if (peer.blocked) return toast('این کاربر را مسدود کرده‌ای. اول از حالت مسدود خارجش کن.');
   $('txt').value = ''; autoGrow(); $('send').disabled = true;
   try {
-    if (editing) { await call(peer.isChat ? 'chat_edit' : 'edit', { id: editing.id, body: t }); editing = null; refreshStrip(); await loadHist(); }
-    else { await call(peer.isChat ? 'chat_send' : 'send', peer.isChat ? { chat: peer.id, body: t, reply_to: replyTo && replyTo.id, image: pendingImg } : { to: peer.id, body: t, reply_to: replyTo && replyTo.id, image: pendingImg }); replyTo = null; pendingImg = null; refreshStrip(); touchRecent(peer.id); await loadHist(); const m = $('msgs'); m.scrollTop = m.scrollHeight; }
+    if (editing) { if (S.role === 'admin' && editing.from_id === me) { const lab = await ask3('برچسب «ویرایش‌شده» روی این پیام نمایش داده شود؟', 'بله، نمایش بده', 'نه، بدون برچسب'); if (lab === null) { $('txt').value = t; autoGrow(); $('send').disabled = false; return; } await call('admin_edit', { src: peer.isChat ? 'chat' : 'dm', id: editing.id, body: t, label: lab }); } else await call(peer.isChat ? 'chat_edit' : 'edit', { id: editing.id, body: t }); editing = null; refreshStrip(); await loadHist(); }
+    else { await call(peer.isChat ? 'chat_send' : 'send', peer.isChat ? { chat: peer.id, body: t, reply_to: replyTo && replyTo.id, image: pendingImg } : { to: peer.id, body: t, reply_to: replyTo && replyTo.id, image: pendingImg }); replyTo = null; pendingImg = null; refreshStrip(); touchRecent(peer.id); if (CV && !peer.isChat && !CV.has(peer.id)) CV.set(peer.id, new Date().toISOString()); await loadHist(); const m = $('msgs'); m.scrollTop = m.scrollHeight; }
   } catch (e) { $('txt').value = t; autoGrow(); toast(e.message); }
   $('send').disabled = false;
 }
@@ -897,7 +917,7 @@ async function renderInfo(id) {
     if (!confirm('از «' + c.name + '» خارج شوی؟')) return;
     try { await call('chat_leave', { chat: c.id }); await loadUsers(); closeAll(); closeChat(); toast('خارج شدی'); } catch (e) { toast(e.message); }
   })));
-  b.append(el('div', 'note', 'مدیر سیستم وینو همچنان می‌تواند پیام‌های گروه‌ها و کانال‌ها را ببیند.'));
+  b.append(el('div', 'card', item('shield', 'گزارش ' + kindName(c), '', () => reportFlow({ kind: 'chat', chat: c.id }))));
 }
 let cafTarget = null;
 $('cafile').onchange = async e => {
@@ -1091,7 +1111,7 @@ async function editField(f) {
 function openMyProfile() {
   const b = $('pbody'); b.innerHTML = ''; const m = MP || {};
   const av = avatar(S.name, 96, undefined, m.avatar); av.style.cursor = 'pointer'; av.onclick = () => $('afile').click();
-  b.append(el('div', 'big', av, el('b', '', S.name), el('small', '', (m.username ? '@' + m.username + ' · ' : '') + (S.role === 'admin' ? 'مدیر' : 'کاربر'))));
+  b.append(el('div', 'big', av, el('b', '', S.name), el('small', '', (m.username ? '@' + m.username + ' · ' : '') + ('کاربر'))));
   b.append(el('div', 'card',
     item('clip', 'تغییر عکس پروفایل', '', () => $('afile').click()),
     m.avatar ? item('trash', 'حذف عکس پروفایل', '', async () => { try { await call('avatar_set', { image: '' }); await loadUsers(); openMyProfile(); } catch (er) { toast(er.message); } }) : null,
@@ -1135,6 +1155,7 @@ function openUser(u) {
     if (!u.blocked && !confirm('«' + u.name + '» مسدود شود؟')) return;
     try { await call('block', { user: u.id, on: !u.blocked }); await loadUsers(); const nu = usersCache.find(x => x.id === u.id); if (peer && nu && peer.id === u.id) peer = nu; openUser(nu || u); } catch (er) { toast(er.message); }
   }));
+  rows.push(item('info', 'گزارش کاربر', '', () => reportFlow({ kind: 'user', user: u.id })));
   b.append(el('div', 'card', rows));
   openPage('uprof');
 }
@@ -1185,7 +1206,7 @@ function applyTheme(v) {
 function applyFont(v) { document.documentElement.style.setProperty('--fs', { sm: '14.5px', md: '16px', lg: '18px' }[v]); Sv('fs', v); }
 function openPrivacy() {
   const b = $('vbody'); b.innerHTML = '';
-  b.append(el('div', 'note', 'پیام‌ها و عکس‌ها بدون رمزگذاری سرتاسری روی سرور ذخیره می‌شوند و مدیر سیستم می‌تواند آن‌ها (از جمله پیام‌های گروه‌ها و کانال‌ها) را ببیند. ارتباط شما با سرور از طریق HTTPS انجام می‌شود. قفل‌های زیر فقط روی همین دستگاه کار می‌کنند و برای جلوگیری از دید اتفاقی هستند، نه رمزگذاری پیام‌ها.'));
+  b.append(el('div', 'note', 'پیام‌ها و عکس‌ها بدون رمزگذاری سرتاسری روی سرور ذخیره می‌شوند. ارتباط شما با سرور از طریق HTTPS انجام می‌شود. قفل‌های زیر فقط روی همین دستگاه کار می‌کنند و برای جلوگیری از دید اتفاقی هستند، نه رمزگذاری پیام‌ها.'));
   b.append(el('div', 'sec', 'قفل برنامه (روی همین دستگاه)'));
   const lo = el('div', 'card'); b.append(lo); renderLockOpts(lo);
   b.append(el('div', 'sec', 'قفل گفتگوها (روی همین دستگاه)'));
@@ -1197,7 +1218,7 @@ function openPrivacy() {
   b.append(el('div', 'card', seg([['all', 'همه'], ['nobody', 'هیچ‌کس']], (MP && MP.show_seen) || 'all', v => setPriv({ show_seen: v }))));
   b.append(el('div', 'sec', 'عکس، نام کاربری و بیوگرافی من را چه کسی ببیند؟'));
   b.append(el('div', 'card', seg([['all', 'همه'], ['nobody', 'هیچ‌کس']], (MP && MP.show_profile) || 'all', v => setPriv({ show_profile: v }))));
-  b.append(el('div', 'note', 'این تنظیم‌ها فقط برای کاربران دیگر اعمال می‌شود. مدیر سیستم همچنان به‌خاطر نقشش اطلاعات را می‌بیند.'));
+  b.append(el('div', 'note', 'این تنظیم‌ها فقط برای کاربران دیگر اعمال می‌شود.'));
   b.append(el('div', 'sec', 'کاربران مسدودشده'));
   const bc = el('div', 'card'); b.append(bc);
   const bl = usersCache.filter(u => u.blocked);
@@ -1218,18 +1239,18 @@ function renderLockOpts(a) {
 }
 function openAccount() {
   const b = $('abody'); b.innerHTML = '';
-  b.append(el('div', 'big', avatar(S.name, 72, undefined, MP && MP.avatar), el('b', '', S.name), el('small', '', S.role === 'admin' ? 'مدیر' : 'کاربر')));
+  b.append(el('div', 'big', avatar(S.name, 72, undefined, MP && MP.avatar), el('b', '', S.name), el('small', '', 'کاربر')));
   b.append(el('div', 'card', item('logout', 'خروج از حساب', 'با ورود دوباره روی همین دستگاه، همان حساب باز می‌شود', () => { if (confirm('از حساب خارج شوی؟')) logout(); }), item('key', 'انتقال حساب به گوشی دیگر', 'ساخت کد یک‌بارمصرف ۱۰ دقیقه‌ای', async () => { try { const r = await call('transfer_create'); alert('کد انتقال: ' + r.code + '\n\nتا ۱۰ دقیقه معتبر است. روی گوشی جدید در صفحه‌ی ورود «ورود با کد انتقال» را بزن، اسم حسابت و این کد را بنویس.\nبعد از انتقال، این گوشی دیگر نمی‌تواند دوباره وارد شود (اگر الان باز است تا حداکثر ۳۰ روز ممکن است باز بماند؛ در آن صورت خودت از حساب خارج شو).'); } catch (e) { toast(e.message); } }), item('trash', 'حذف حساب من', 'حساب، پیام‌ها و فایل‌هایت برای همیشه پاک می‌شود', async () => {
     if (S.role === 'admin') return toast('مدیر نمی‌تواند حساب خودش را از اینجا حذف کند');
     const v = prompt('برای تأیید حذف همیشگی، اسم حسابت را دقیقاً بنویس: ' + S.name); if (v === null) return;
     try { await call('account_delete', { confirm: v }); logout(); toast('حساب حذف شد'); } catch (e) { toast(e.message); }
   })));
-  b.append(el('div', 'note', 'حساب شما به یک کلید روی همین دستگاه گره خورده است. اگر گوشی یا مرورگرت را عوض کردی یا حافظه‌ی مرورگر پاک شد، از مدیر بخواه اسمت را «ریست» کند.'));
+  b.append(el('div', 'note', 'حساب شما به یک کلید روی همین دستگاه گره خورده است. اگر گوشی یا مرورگرت را عوض کردی یا حافظه‌ی مرورگر پاک شد، از «انتقال حساب» روی گوشی قبلی استفاده کن؛ اگر به آن دسترسی نداری با پشتیبانی وینو تماس بگیر.'));
   openPage('account');
 }
 function openAbout() {
   const b = $('obody'); b.innerHTML = '';
-  b.append(el('div', 'big', Object.assign(el('img'), { src: 'logo.png', alt: '', style: 'width:96px;height:96px;object-fit:contain' }), el('b', '', 'وینو (Vino)'), el('small', '', 'نسخه ۶٫۰')));
+  b.append(el('div', 'big', Object.assign(el('img'), { src: 'logo.png', alt: '', style: 'width:96px;height:96px;object-fit:contain' }), el('b', '', 'وینو (Vino)'), el('small', '', 'نسخه ۷٫۰')));
   b.append(el('div', 'note', 'وینو یک پیام‌رسان متنی و تصویری است. تماس صوتی و تصویری در وینو وجود ندارد.'));
   openPage('about');
 }
@@ -1242,13 +1263,13 @@ async function openAdmin() {
     j.pairs.forEach(p => { const r = el('div', 'row', el('div', 'tx', el('b', '', p.an + ' ⇄ ' + p.bn), el('small', '', nf.format(p.count) + ' پیام'))); r.onclick = () => openPair(p); b.append(r); });
     if (!j.pairs.length) b.append(el('div', 'empty', 'هنوز گفتگویی نیست.'));
     try { const gj = await call('admin_chats'); if (gj.chats.length) { b.append(el('div', 'sec', 'گروه‌ها و کانال‌ها')); gj.chats.forEach(c => { const r = el('div', 'row', avatar(c.name, 40, undefined, c.avatar), el('div', 'tx', el('b', '', (c.kind === 'channel' ? '📢 ' : '👥 ') + c.name), el('small', '', nf.format(c.members) + ' عضو · ' + nf.format(c.count) + ' پیام'))); r.onclick = () => { curPair = { chat: c.id, name: c.name }; $('atitle').textContent = c.name; openPage('achat'); refreshPair(); }; b.append(r); }); } } catch (e) {}
-    const u = await call('users'), r = $('resets'); r.innerHTML = '';
-    u.users.forEach(x => {
-      const rs = el('button', '', 'ریست'), dl = el('button', 'd', 'حذف');
-      rs.onclick = async () => { if (confirm('اسم «' + x.name + '» ریست شود؟')) { try { await call('admin_reset', { user: x.id }); toast('انجام شد'); } catch (e) { toast(e.message); } } };
-      dl.onclick = async () => { if (!confirm('«' + x.name + '» و تمام پیام‌هایش برای همیشه حذف شود و این اسم مسدود شود؟')) return; try { await call('admin_delete', { user: x.id }); toast('حذف شد'); openAdmin(); } catch (e) { toast(e.message); } };
-      r.append(el('div', 'row', avatar(x.name, 40, undefined, x.avatar), el('div', 'tx', el('b', '', x.name)), el('div', 'admrow', rs, dl)));
+    const u = await call('admin_users'), r = $('resets'); r.innerHTML = '';
+    u.users.filter(x => x.id !== me).forEach(x => {
+      const row = el('div', 'row', avatar(x.name, 40), el('div', 'tx', el('b', '', x.name), el('small', x.suspended ? 'badred' : '', x.suspended ? 'تعلیق‌شده' : (x.username ? '@' + x.username : ''))));
+      row.onclick = () => adminUserMenu(x); r.append(row);
     });
+    const rb = $('rpbtn'); rb.innerHTML = ''; const ri = item('info', 'گزارش‌ها', 'گزارش‌های کاربران', openReports); rb.append(ri);
+    call('reports_list').then(j => { if (j.reports.length) ri.append(el('span', 'bdg', nf.format(j.reports.length))); }).catch(() => {});
   } catch (e) { toast(e.message || 'خطا'); }
 }
 async function openPair(p) { curPair = p; $('atitle').textContent = p.an + ' ⇄ ' + p.bn; openPage('achat'); refreshPair(); }
@@ -1257,6 +1278,83 @@ async function refreshPair() {
   try { if (p.chat) { const j = await call('admin_chat_history', { chat: p.chat }); j.messages.forEach(x => bubble(m, x, false, x.from_name || '؟')); m.scrollTop = m.scrollHeight; return; } const j = await call('admin_history', { a: p.a, b: p.b }); j.messages.forEach(x => bubble(m, x, x.from_id === p.a, x.from_id === p.a ? p.an : p.bn)); m.scrollTop = m.scrollHeight; } catch (e) { toast(e.message || 'خطا'); }
 }
 $('aref').onclick = refreshPair;
+
+
+/* ---------- stage 7 ---------- */
+let histN = 0, recFlag = false;
+async function reconcile(p) {
+  try {
+    const j = await call(p.isChat ? 'chat_history' : 'history', p.isChat ? { chat: p.id, after: 0 } : { with: p.id, after: 0 });
+    if (peer !== p) return;
+    const ids = new Set(j.messages.map(x => x.id)), min = j.messages.length ? Math.min(...ids) : 0;
+    $('msgs').querySelectorAll('.msg[data-id]').forEach(n => { const id = +n.dataset.id; if (id >= min && !ids.has(id)) n.remove(); });
+  } catch (e) {}
+}
+async function loadConvos() { try { const j = await call('convos'); CV = new Map(Object.entries(j.convos)); renderList(); } catch (e) {} }
+function showSusp() { $('susp').classList.add('on'); }
+$('suspx').onclick = () => { $('susp').classList.remove('on'); logout(); };
+function ask3(title, a, b) {
+  return new Promise(res => {
+    const o = el('div'); o.id = 'ask3'; const bx = el('div', 'bx', el('b', '', title));
+    const done = v => { o.remove(); res(v); };
+    const ba = el('button', '', a), bb = el('button', '', b), bc = el('button', '', 'انصراف');
+    ba.onclick = () => done(true); bb.onclick = () => done(false); bc.onclick = () => done(null);
+    bx.append(ba, bb, bc); o.append(bx); document.body.append(o);
+  });
+}
+/* pencil: all users */
+let pplSort = 'name';
+$('pen').onclick = () => { $('pq').value = ''; drawPeople(); openPage('people'); };
+$('pq').oninput = () => drawPeople();
+function drawPeople() {
+  const q = $('pq').value.trim().toLowerCase(), b = $('plbody'); b.innerHTML = '';
+  b.append(seg([['name', 'بر اساس نام'], ['seen', 'آخرین بازدید']], pplSort, v => { pplSort = v; drawPeople(); }));
+  let a = usersCache.filter(u => u.name.toLowerCase().includes(q) || (q && (u.username || '').includes(q.replace(/^@/, ''))));
+  const ts = u => isOn(u) ? Infinity : (u.last_seen ? +new Date(u.last_seen) : 0);
+  a.sort(pplSort === 'seen' ? (x, y) => (ts(y) === ts(x) ? 0 : ts(y) > ts(x) ? 1 : -1) || String(x.name).localeCompare(String(y.name), 'fa') : (x, y) => String(x.name).localeCompare(String(y.name), 'fa'));
+  const c = el('div', 'card');
+  a.forEach(u => { const r = el('div', 'row', avatar(u.name, 44, isOn(u), u.avatar), el('div', 'tx', el('b', '', u.name), el('small', '', (u.username ? '@' + u.username + ' · ' : '') + seen(u)))); r.onclick = () => guardOpen(u); c.append(r); });
+  b.append(a.length ? c : el('div', 'empty', 'کاربری پیدا نشد.'));
+  b.append(el('div', 'note', nf.format(usersCache.length) + ' کاربر'));
+}
+/* reports */
+function reportFlow(base) {
+  sheet(['اسپم یا تبلیغات', 'آزار و اذیت یا توهین', 'محتوای نامناسب', 'کلاهبرداری یا جعل هویت', 'موارد دیگر'].map(t => ({ ic: 'shield', t, fn: async () => { try { await call('report_create', { ...base, reason: t }); toast('گزارش ثبت شد. ممنون'); } catch (e) { toast(e.message); } } })));
+}
+async function openReports() {
+  openPage('reports'); const b = $('rpbody'); b.innerHTML = '';
+  try {
+    const j = await call('reports_list'), c = el('div', 'card');
+    const info = (t, x) => x ? t + ': ' + x.name + (x.username ? ' (@' + x.username + ')' : '') + (x.bio ? '\nبیو: ' + x.bio : '') + '\nآخرین بازدید: ' + (x.last_seen ? new Date(x.last_seen).toLocaleString('fa-IR') : '؟') + '\nشناسه: ' + x.id : '';
+    j.reports.forEach(r => {
+      const kd = { user: 'گزارش کاربر', chat: 'گزارش گفتگو', message: 'گزارش پیام' }[r.kind] || r.kind;
+      const bt = el('div', 'admrow'), done = el('button', '', 'بررسی شد'), view = el('button', '', 'دیدن گفتگو'), sus = el('button', 'd', 'تعلیق فرد');
+      done.onclick = async () => { try { await call('report_done', { id: r.id }); openReports(); } catch (e) { toast(e.message); } };
+      view.onclick = () => { if (r.target_chat) { curPair = { chat: r.target_chat, name: r.target_name }; $('atitle').textContent = r.target_name || ''; } else { const t = r.target_info, rp = r.reporter_info; if (!t || !rp) return toast('کاربر پیدا نشد'); curPair = { a: rp.id, b: t.id, an: rp.name, bn: t.name }; $('atitle').textContent = rp.name + ' ⇄ ' + t.name; } openPage('achat'); refreshPair(); };
+      sus.onclick = async () => { if (!r.target_user) return; if (!confirm('این فرد تعلیق شود؟')) return; try { await call('admin_suspend', { user: r.target_user, on: true }); toast('تعلیق شد'); } catch (e) { toast(e.message); } };
+      bt.append(done, view); if (r.target_user) bt.append(sus);
+      c.append(el('div', 'rpt', el('b', '', kd + ' · ' + new Date(r.created_at).toLocaleString('fa-IR')), el('small', '', info('گزارش‌دهنده', r.reporter_info) || 'گزارش‌دهنده: حذف‌شده'), el('small', '', (r.target_info ? info('گزارش‌شده', r.target_info) : '') + (r.target_name && r.kind !== 'user' ? '\nگفتگو: ' + r.target_name : '')), el('div', '', 'دلیل: ' + r.reason), r.snippet ? el('div', '', '«' + r.snippet + '»') : null, bt));
+    });
+    b.append(j.reports.length ? c : el('div', 'empty', 'گزارشی نیست.'));
+  } catch (e) { toast(e.message || 'خطا'); }
+}
+/* admin: users + messages */
+function adminUserMenu(x) {
+  sheet([
+    { ic: 'lock', t: x.suspended ? 'رفع تعلیق' : 'تعلیق', fn: async () => { if (!x.suspended && !confirm('«' + x.name + '» تعلیق شود؟')) return; try { await call('admin_suspend', { user: x.id, on: !x.suspended }); toast(x.suspended ? 'تعلیق برداشته شد' : 'تعلیق شد'); openAdmin(); } catch (e) { toast(e.message); } } },
+    { ic: 'type', t: 'تغییر اسم', fn: async () => { const v = await askText('اسم جدید برای «' + x.name + '»', x.name, 30); if (!v || v === x.name) return; try { await call('admin_rename', { user: x.id, name: v }); toast('اسم عوض شد'); openAdmin(); } catch (e) { toast(e.message); } } },
+    { ic: 'user', t: 'تغییر نام کاربری (@)', fn: async () => { const v = await askText('نام کاربری جدید', x.username || '', 20, 'حرف انگلیسی، عدد یا _ ؛ خالی = حذف'); if (v === null) return; try { await call('admin_username', { user: x.id, username: v }); toast('انجام شد'); openAdmin(); } catch (e) { toast(e.message); } } },
+    { ic: 'key', t: 'ریست اسم (گوشی جدید)', fn: async () => { if (!confirm('اسم «' + x.name + '» ریست شود؟')) return; try { await call('admin_reset', { user: x.id }); toast('انجام شد'); } catch (e) { toast(e.message); } } },
+    { ic: 'trash', t: 'حذف پروفایل', red: true, fn: async () => { if (!confirm('«' + x.name + '» و تمام پیام‌هایش برای همیشه حذف شود؟')) return; const ban = confirm('این اسم هم برای همیشه مسدود شود؟ (تأیید = مسدود، لغو = آزاد بماند)'); try { await call('admin_user_delete', { user: x.id, ban }); toast('حذف شد'); openAdmin(); } catch (e) { toast(e.message); } } }
+  ]);
+}
+function pingPair() { const p = curPair; if (!p) return; try { rtNotify(p.chat ? { chat: p.chat } : { to: [p.a, p.b] }); } catch (e) {} }
+function adminMsgMenu(x) {
+  const src = curPair && curPair.chat ? 'chat' : 'dm', it = [];
+  if (x.body && !x.deleted) it.push({ ic: 'type', t: 'ویرایش پیام', fn: async () => { const v = await askText('ویرایش پیام', x.body, 2000); if (!v) return; try { await call('admin_msg_edit', { src, id: x.id, body: v }); toast('ویرایش شد'); pingPair(); refreshPair(); } catch (e) { toast(e.message); } } });
+  it.push({ ic: 'trash', t: 'حذف پیام', red: true, fn: () => sheet([{ ic: 'trash', t: 'تأیید حذف کامل (برگشت‌ناپذیر)', red: true, fn: async () => { try { await call('admin_msg_delete', { src, id: x.id }); toast('حذف شد'); pingPair(); refreshPair(); } catch (e) { toast(e.message); } } }]) });
+  sheet(it);
+}
 
 /* ---------- locks (device only) ---------- */
 async function hp(x) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('c:' + x)); return [...new Uint8Array(b)].map(n => n.toString(16).padStart(2, '0')).join(''); }
