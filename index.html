@@ -1469,7 +1469,7 @@ async function drawVault() {
     j.items.forEach(x => {
       const del = el('button', '', 'حذف'); del.style.cssText = 'color:var(--bad);padding:.2rem .4rem';
       del.onclick = async () => { if (!confirm('این مورد برای همیشه حذف شود؟')) return; try { await vcall('vault_delete', { id: x.id }); drawVault(); } catch (e) { toast(e.message); } };
-      b.append(el('div', 'gi', el('small', '', (x.name || '') + ' · ' + new Date(x.at).toLocaleDateString('fa-IR')), mediaNode(x.url), del));
+      b.append(el('div', 'gi', el('small', '', (x.name || '') + ' · ' + new Date(x.at).toLocaleDateString('fa-IR')), x.url ? mediaNode(x.url) : el('div', 'note', 'فایل در دسترس نیست'), del));
     });
   } catch (e) { b.append(el('div', 'empty', e.message)); }
 }
