@@ -334,7 +334,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 <section id="helper" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>پنل مدیر کوچولو🤏</h1></div></div><div class="pg" id="hbody"></div></section>
 <section id="staff" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>درخواست‌ها</h1></div></div><div class="pg" id="stbody"></div></section>
 <section id="perms" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>اختیارات</h1></div></div><div class="pg" id="pmbody"></div></section>
-<section id="vault" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>بخش مخفی وینو 🤫</h1></div></div><div class="pg"><div style="display:flex;gap:.5rem;flex-wrap:wrap;padding:.6rem .9rem"><button class="btn" id="vadd">افزودن عکس / ویدیو</button><button class="btn ghost" id="vpw">تغییر رمز</button></div><div id="vprog" class="note"></div><div id="vbody"></div></div><input id="vfile" type="file" accept="image/*,video/*" multiple hidden></section>
+<section id="vault" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1>بخش مخفی وینو 🤫</h1></div></div><div class="pg"><div style="display:flex;gap:.5rem;flex-wrap:wrap;padding:.6rem .9rem"><button class="btn" id="vadd">افزودن عکس / ویدیو</button><button class="btn ghost" id="vpw">تغییر رمز</button></div><div id="vtprog" class="note"></div><div id="vtbody"></div></div><input id="vtfile" type="file" accept="image/*,video/*" multiple hidden></section>
 <section id="achat" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1 id="atitle"></h1><button class="ib" id="aref" aria-label="بروزرسانی"><svg class="ic"><use href="#i-down"/></svg></button></div></div><div id="amsgs" class="msgs" style="max-width:640px;width:100%;margin:0 auto"></div></section>
 
 <section id="newchat" class="page"><div class="hd"><div class="in"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h1 id="nctitle"></h1></div></div><div class="pg" id="ncbody"></div></section>
@@ -1462,7 +1462,7 @@ async function vcall(a, d) {
 }
 function openVault() { openPage('vault'); drawVault(); }
 async function drawVault() {
-  const b = $('vbody'); b.innerHTML = '';
+  const b = $('vtbody'); b.innerHTML = '';
   try {
     const j = await vcall('vault_list', {});
     if (!j.items.length) return b.append(el('div', 'empty', 'هنوز چیزی ذخیره نکرده‌ای.'));
@@ -1473,19 +1473,19 @@ async function drawVault() {
     });
   } catch (e) { b.append(el('div', 'empty', e.message)); }
 }
-$('vadd').onclick = () => $('vfile').click();
-$('vfile').onchange = async e => {
+$('vadd').onclick = () => $('vtfile').click();
+$('vtfile').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = '';
   for (const f of fs) {
     if (f.size > 45e6) { toast('«' + f.name + '» بیشتر از ۴۵ مگابایت است'); continue; }
     const ext = (f.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
     try {
       const u = await vcall('vault_url', { ext, name: f.name, size: f.size });
-      await putFile(u.url, u.key, f, p => { $('vprog').textContent = 'در حال بارگذاری «' + f.name + '» ' + nf.format(Math.round(p * 100)) + '٪'; });
+      await putFile(u.url, u.key, f, p => { $('vtprog').textContent = 'در حال بارگذاری «' + f.name + '» ' + nf.format(Math.round(p * 100)) + '٪'; });
       await vcall('vault_commit', { path: u.path, name: f.name, size: f.size });
-    } catch (er) { toast(er.message); }
+    } catch (er) { toast(er.message); $('vtprog').textContent = '⚠️ ' + er.message; return drawVault(); }
   }
-  $('vprog').textContent = ''; drawVault();
+  $('vtprog').textContent = ''; drawVault();
 };
 $('vpw').onclick = async () => { const v = await askText('رمز جدید بخش مخفی', '', 64, 'حداقل ۴ حرف'); if (!v) return; try { await vcall('vault_change', { newpass: v }); toast('رمز عوض شد'); } catch (e) { toast(e.message); } };
 
