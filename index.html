@@ -170,6 +170,17 @@ body.in-chat #chat{display:flex}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:80;display:none;align-items:center;justify-content:center}
 #lb.on{display:flex}
 #lb img{max-width:96vw;max-height:92vh;border-radius:.5rem}
+#lb video{display:none;max-width:100vw;max-height:92vh;border-radius:.5rem;background:#000}
+#lb.vid video{display:block}#lb.vid img{display:none}
+.vg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:.3rem .6rem}
+@media(min-width:520px){.vg{grid-template-columns:repeat(4,1fr)}}
+.vg .vi{position:relative;aspect-ratio:1/1;overflow:hidden;border-radius:.35rem;background:var(--inbg);cursor:pointer}
+.vg .vi img,.vg .vi video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.vg .vi .vb{position:absolute;bottom:.3rem;right:.3rem;display:flex;align-items:center;gap:.15rem;background:rgba(0,0,0,.6);color:#fff;border-radius:99px;padding:.15rem .4rem .15rem .3rem;font-size:.7rem}
+.vg .vi .vb .ic{width:.85rem;height:.85rem;stroke:none}
+.vg .vi .vd{position:absolute;top:.25rem;left:.25rem;width:1.7rem;height:1.7rem;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
+.vg .vi .vd .ic{width:1rem;height:1rem}
+.vg .vi .vx{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:.7rem;color:var(--mute);padding:.3rem}
 #pinbox{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:75;display:none;align-items:center;justify-content:center}
 #pinbox .box{background:var(--pane);padding:1.1rem;border-radius:1.2rem;width:min(320px,90vw);display:flex;flex-direction:column;gap:.7rem}
 #lock{z-index:60;align-items:center;justify-content:center;gap:.8rem;padding:1.5rem;background:var(--chatbg)}
@@ -232,6 +243,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 <div id="splash"><img src="logo.png" alt="وینو"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
@@ -357,7 +369,7 @@ body{background-image:var(--bgimg,none);background-size:cover;background-positio
 
 <div id="pinbox"><div class="box"><div id="pinttl" style="font-weight:700"></div><input id="pinin" class="f" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="text-align:center"><div style="display:flex;gap:.5rem"><button id="pinok" class="btn" style="flex:1">تأیید</button><button id="pincx" class="btn ghost" style="flex:1">لغو</button></div></div></div>
 <div id="sheet"><div class="box" id="sbox"></div></div>
-<div id="lb"><img id="lbi" alt=""></div>
+<div id="lb"><img id="lbi" alt=""><video id="lbv" controls playsinline></video></div>
 <input id="afile" type="file" accept="image/*" hidden>
 <div id="tbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:76;align-items:center;justify-content:center"><div style="background:var(--pane);padding:1.1rem;border-radius:1.2rem;width:min(340px,92vw);display:flex;flex-direction:column;gap:.7rem"><div id="tttl" style="font-weight:700"></div><input id="tin" class="f" autocomplete="off"><div id="thint" style="font-size:.8rem;color:var(--mute)"></div><div style="display:flex;gap:.5rem"><button id="tok" class="btn" style="flex:1">ذخیره</button><button id="tcx" class="btn ghost" style="flex:1">لغو</button></div></div></div>
 <div id="toast"></div>
@@ -700,7 +712,8 @@ function bubble(box, x, mine, label) {
   if (box.id === 'amsgs' && can('msgs')) d.onclick = () => adminMsgMenu(x);
   if (old) old.replaceWith(d); else box.append(d);
 }
-$('lb').onclick = () => { $('lb').classList.remove('on'); $('lbi').src = ''; };
+$('lbv').onclick = e => e.stopPropagation();
+$('lb').onclick = () => { const v = $('lbv'); try { v.pause(); } catch (e) {} v.removeAttribute('src'); v.load(); $('lb').classList.remove('on', 'vid'); $('lbi').src = ''; };
 async function loadHist() {
   if (!peer) return;
   const p = peer;
@@ -1466,10 +1479,24 @@ async function drawVault() {
   try {
     const j = await vcall('vault_list', {});
     if (!j.items.length) return b.append(el('div', 'empty', 'هنوز چیزی ذخیره نکرده‌ای.'));
+    const g = el('div', 'vg'); b.append(g);
     j.items.forEach(x => {
-      const del = el('button', '', 'حذف'); del.style.cssText = 'color:var(--bad);padding:.2rem .4rem';
-      del.onclick = async () => { if (!confirm('این مورد برای همیشه حذف شود؟')) return; try { await vcall('vault_delete', { id: x.id }); drawVault(); } catch (e) { toast(e.message); } };
-      b.append(el('div', 'gi', el('small', '', (x.name || '') + ' · ' + new Date(x.at).toLocaleDateString('fa-IR')), x.url ? mediaNode(x.url) : el('div', 'note', 'فایل در دسترس نیست'), del));
+      const t = el('div', 'vi'); t.title = x.name || '';
+      const k = x.url ? mInfo(pathOf(x.url)).k : '';
+      if (k === 'photo') {
+        const im = el('img'); im.src = x.url; im.alt = ''; im.loading = 'lazy'; t.append(im);
+        t.onclick = () => { $('lbi').src = x.url; $('lb').classList.remove('vid'); $('lb').classList.add('on'); };
+      } else if (k === 'video') {
+        const v = el('video'); v.src = x.url + '#t=0.1'; v.preload = 'metadata'; v.muted = true; v.playsInline = true; t.append(v);
+        const vb = el('span', 'vb'); vb.append(ic('play')); t.append(vb);
+        t.onclick = () => { const pv = $('lbv'); pv.src = x.url; $('lb').classList.add('on', 'vid'); pv.play().catch(() => {}); };
+      } else {
+        t.append(el('div', 'vx', x.url ? (x.name || 'فایل') : 'فایل در دسترس نیست'));
+        if (x.url) t.onclick = () => window.open(x.url, '_blank');
+      }
+      const del = el('button', 'vd'); del.append(ic('trash')); del.setAttribute('aria-label', 'حذف');
+      del.onclick = async ev => { ev.stopPropagation(); if (!confirm('این مورد برای همیشه حذف شود؟')) return; try { await vcall('vault_delete', { id: x.id }); drawVault(); } catch (e) { toast(e.message); } };
+      t.append(del); g.append(t);
     });
   } catch (e) { b.append(el('div', 'empty', e.message)); }
 }
